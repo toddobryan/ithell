@@ -17,10 +17,12 @@ design reasoning these notes link to).
 
 ```
 ithell/      — the crate. Empty until ITHELL_PLAN.md's decisions are taken.
-reference/   — surreal-table and surreal-table-macros, copied from apcsp
-               `db60c9b` (2026-12-05) to read beside the replacement. They
-               build and test, are not maintained, and are deleted at the
-               end (plan box 7). Workspace lints do not apply to them.
+reference/   — surreal-table and surreal-table-macros, moved from apcsp
+               `db60c9b` (2026-12-05) to read beside the replacement. apcsp
+               depends on them here by path and has no copy of its own, so
+               a fix apcsp needs is made here; nothing else changes in them.
+               Deleted at the end (plan box 7). Workspace lints do not apply
+               to them.
 ```
 
 ## Rules a change here must keep

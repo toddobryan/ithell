@@ -12,10 +12,12 @@ repository.workspace = true
 [lints]
 workspace = true
 
-# Nothing yet. Expected, per ITHELL_PLAN.md: `facet` and `facet-reflect` for
-# the model <-> value walk, `cet` (by path, `../cet/cet`, until publish) for
-# the model's constraints, `surrealdb-types` for the values.
+# Expected too, per ITHELL_PLAN.md: `facet` and `facet-reflect` for the
+# model <-> value walk (the same 0.46 as cet's, or the shapes are two
+# unrelated types), `surrealdb-types` for the values.
 [dependencies]
+# The model's constraints (`Descriptor::of`), and later `Ref<T>`.
+cet = { workspace = true }
 
 [dev-dependencies]
 googletest = { workspace = true }

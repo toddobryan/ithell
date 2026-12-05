@@ -1,9 +1,11 @@
 [workspace]
 resolver = "2"
 # `reference/` holds apcsp-dioxus's surreal-table and surreal-table-macros,
-# copied in on 2026-12-05 (from apcsp `db60c9b`) so the generation code they
-# already have is beside the code replacing it. They still build and test,
-# and they are deleted once apcsp has moved onto `ithell` (ITHELL_PLAN.md).
+# moved here on 2026-12-05 (from apcsp `db60c9b`) so the generation code they
+# already have is beside the code replacing it. apcsp depends on them by path
+# (`../ithell/reference/surreal-table`) and no longer has its own copy, so a
+# fix apcsp needs is made here. They are deleted once apcsp has moved onto
+# `ithell` (ITHELL_PLAN.md box 7).
 members = ["ithell", "reference/surreal-table", "reference/surreal-table-macros"]
 
 # For the published crates. The reference crates keep their own fields.
@@ -18,7 +20,7 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/toddobryan/ithell"
 
 # Applied to `ithell` via `lints.workspace = true`, NOT to the reference
-# crates, which were written without them and are not being maintained.
+# crates, which were written without them and only get fixes apcsp needs.
 # `just ci` runs clippy with `-D warnings`. The same set as cet's and
 # formoxus's.
 [workspace.lints.rust]
@@ -44,7 +46,8 @@ missing_panics_doc = "allow"
 
 [workspace.dependencies]
 # The versions apcsp-dioxus uses, so the reference crates build as they did
-# there and `ithell` starts on the same SurrealDB and facet.
+# there and `ithell` starts on the same SurrealDB and facet. Inside apcsp's
+# build, apcsp's own versions and features are the ones used.
 chrono = { version = "0.4.5" }
 googletest = { version = "0.14.3" }
 serde = { version = "1", features = ["derive"] }
@@ -55,3 +58,8 @@ serde = { version = "1", features = ["derive"] }
 surrealdb-types = { version = "3.2.1" }
 trybuild = { version = "1.0.116" }
 surreal-table-macros = { path = "reference/surreal-table-macros" }
+# Its own repo (github.com/toddobryan/cet), checked out beside this one, as
+# formoxus and apcsp do. A path dependency until both are published, so a
+# change to `cet` is seen here at once; the version is what a publish would
+# use. CI clones it to `../cet` (.github/workflows/ci.yml).
+cet = { path = "../cet/cet", version = "0.1.0" }

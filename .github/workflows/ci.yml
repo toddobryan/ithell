@@ -23,12 +23,20 @@ env:
 # Because that file overrides whatever toolchain a job installs, the
 # latest job names its with `cargo +…`. (No msrv job yet: Cargo.toml has no
 # `rust-version` until `ithell` has dependencies to derive one from.)
+#
+# ── Why every job clones `cet` ───────────────────────────────────────────
+#
+# `cet` is its own repo, and ithell depends on it by path (`../cet/cet`)
+# until both are published. `actions/checkout` cannot write outside the
+# workspace, so a plain clone puts it where the path expects. It is public;
+# its `main` is what ithell builds against.
 jobs:
   test:
     name: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: git clone --depth 1 https://github.com/toddobryan/cet ../cet
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.1"
@@ -43,6 +51,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: git clone --depth 1 https://github.com/toddobryan/cet ../cet
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.1"
@@ -56,6 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: git clone --depth 1 https://github.com/toddobryan/cet ../cet
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.100.1"
@@ -74,6 +84,7 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+      - run: git clone --depth 1 https://github.com/toddobryan/cet ../cet
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rust-src

@@ -1,40 +1,46 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-05: repo CREATED by Claude (Todd asked): ithell/ crate empty, reference/ = surreal-table{,-macros} copied from apcsp db60c9b, just ci green (72), committed + pushed to github.com/toddobryan/ithell (PUBLIC, Todd); ITHELL_PLAN.md DRAFT, A-L open (M decided); Todd reading about Magritte (box 1)"
+description: "HANDOFF. 2026-12-05 (2nd session): A-L + box 3 answered (id Ref<Self>, String key, relation!) except J: cet attribute macro vs agreement test; box 2 DONE; cet path dep; apcsp uses ../ithell/reference by path; COMMITTED both repos. Next: J, then box 4 (Ref<T> in cet first)"
 metadata:
   type: project
 ---
 
-## ▶ 2026-12-05: the repo exists, public, first commit pushed
+## ▶ 2026-12-05, second session: decisions taken, probes done
 
-Todd (in an apcsp session): "create a new ithell project, but copy
-surreal-table and surreal-table-macros into it, so we don't have to flip
-back and forth to look at the generation code we already wrote." Then he
-went to read about Magritte.
+Todd answered A-L in chat; they are written into ITHELL_PLAN's
+"Decisions" with his reasons. In short: A builder + `table!` sugar (as
+formoxus); C `Ref<T>` goes in CET, `T: Facet`, not necessarily a table;
+E `table!` registers via inventory; F ASSERT everything except `pattern`
+(and `check`); G leaning `relation!`; H create the model itself, don't send
+DB-set fields; I CRUD first + a raw-SurrealQL entry point so all queries
+pass through ithell; J serde stays for the wire, ithell uses facet only;
+K gradual, surreal-table's output as the oracle; L declarations in apcsp's
+`storage`.
 
-Done by Claude:
+Box 2 (probes) is DONE, findings in the plan: `Value: SurrealValue`
+(identity), `r#in` reports as `in`, facet's shape carries `tag` and
+rename_all-applied variant `rename`s, Magnet needs no attrs if unit
+variants go out as their name, `Language` needs a per-type conversion hook.
 
-1. Workspace modelled on cet's: toolchain 1.100.1 + rust-src, justfile
-   (`ci` = fmt clippy test docs; no msrv until `ithell` has deps), CI
-   (no msrv job), `.githooks/pre-commit`, licenses, README, CLAUDE.md,
-   `clippy.toml` (SurrealDB/SurrealQL as doc idents).
-2. `reference/`: both crates copied, `publish = false`, apcsp's `server = []`
-   stubs removed, an empty `[lints]` (opting out of the workspace's
-   pedantic set). One golden re-recorded:
-   `field_type_not_surreal_value.stderr`, because the workspace leaves out
-   `surrealdb-types`' `reqwest` feature (noted in Cargo.toml).
-3. `ithell/`: an empty lib with its crate doc.
-4. Memory: cet's how-Todd-works notes, formoxus's
-   `storage_separate_from_models.md`, apcsp's three SurrealDB notes.
-5. `ITHELL_PLAN.md`: what and why, six things already decided elsewhere,
-   an inventory of surreal-table with apcsp's counts, decisions A-M, and
-   boxes 1-7.
+Box 3, answered later the same session: id is `Ref<Self>` (not Option),
+`Ref<T>`'s key a `String` for now, relations get a separate `relation!`
+(DEFINE TABLE … TYPE RELATION differs). LEFT OPEN, J: Todd asked to avoid
+stating the enum representation twice (facet + serde). facet's derive
+ignores `#[serde]` (probed: no "serde" in facet-macros-impl), and a derive
+can't add attributes; an ATTRIBUTE macro in cet above the derive could
+write both (serde_with's `#[serde_as]` pattern). Else a test that they
+agree. Todd picks. Then box 4: build boxes, `Ref<T>` in cet first.
 
-Then Todd: "Make it public, then commit and push" (decision M). One
-initial commit, pushed to github.com/toddobryan/ithell. Next: box 1 (Todd,
-Magritte), box 2 (Claude, three probes), box 3 (Todd, A-L).
+Also done this session, COMMITTED in both repos (Todd: "commit both"):
 
-Added after the push (uncommitted until Todd's next ithell commit): the
-dev-defined-constraints idea (`dev_defined_constraints.md`, and a paragraph
-at the end of plan decision F), and this repo's auto-memory store under
-~/.claude/projects/, seeded as a mirror of `.claude/memory/` (as cet's is).
+1. ithell: `cet = { path = "../cet/cet" }` (workspace dep, used by
+   `ithell`; cargo warns "unused dependency" until code uses it), CI clones
+   cet in all 4 jobs, CLAUDE.md/Cargo.toml say `reference/` is now LIVE
+   for apcsp (fixes apcsp needs are made here).
+2. apcsp: `crates/surreal-table{,-macros}` git-rm'd, workspace dep points
+   at `../ithell/reference/surreal-table`, `trybuild` workspace dep dropped
+   (only surreal-table used it), its `ithell.md` memory updated.
+   `cargo check --workspace --all-targets` green.
+
+Not done: `rust-version`/`just msrv` for ithell (Cargo.toml comment says
+add it once ithell has deps; cet's floor is 1.90 from facet).

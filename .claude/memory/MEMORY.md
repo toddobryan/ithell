@@ -3,7 +3,7 @@
 **Index rule: one line per entry, under ~200 chars. Detail goes in the topic file, never here.**
 
 ## Start here / how Todd works
-- [**START HERE: next session**](next_session.md) — 2026-12-05: repo created, public, pushed; ITHELL_PLAN A-L open (M decided); Todd reading Magritte (box 1)
+- [**START HERE: next session**](next_session.md) — 2026-12-05: A-L + box 3 answered but J (cet attr macro vs agreement test); box 2 done; cet path dep; apcsp uses reference/ by path
 - [User role](user_role.md) — Todd writes core library code; I write tests, plans, memory, investigate; he edits the same files concurrently — re-read first
 - [Todd owns the runtime](feedback_todd_owns_the_runtime.md) — plans give what, why, traps; no finished code unless he asks; tests ahead: NO implementation; docs + dev-facing messages are MINE
 - [Show scope before writing code](feedback_show_scope_before_writing_code.md) — RECURRING: a "yeah" is not approval to write code; say what would change, then wait

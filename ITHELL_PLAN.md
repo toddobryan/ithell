@@ -1,8 +1,8 @@
 # ITHELL_PLAN: SurrealDB storage for plain facet models
 
-**Status: DRAFT, 2026-12-05.** Nothing is decided here beyond what earlier
-plans already decided (listed below) and M. Decisions A to L are open for Todd.
-The boxes at the end are the order of work, and only box 1 is ready to start.
+**Status: DRAFT, 2026-12-05.** Todd answered A to L the same day, after
+box 2's probes, and then box 3's follow-up questions. One question is
+left, on J (box 3). Box 4 turns the decisions into build boxes.
 
 ## What Ithell is, and why
 
@@ -21,11 +21,14 @@ beside the model, not on it. Storage then reads the model the way formoxus
 does: by reflecting over its facet `Shape`, not by a derive that the model
 has to carry.
 
-The copies in `reference/` are there so the generation code already
+The crates in `reference/` are there so the generation code already
 written (the DDL in `table_info.rs`, the attribute handling in
 `field_meta.rs` and `table_meta.rs`) can be read beside the code replacing
-it. They build and their tests run, but they are not maintained, and they
-are deleted at the end (box 7).
+it. They are no longer copies: on 2026-12-05 apcsp deleted its own and now
+depends on these by path (`../ithell/reference/surreal-table`), so that
+Ithell can be open without all of apcsp. A fix apcsp needs in surreal-table
+is made here. Nothing else changes in them, and they are deleted at the end
+(box 7).
 
 ## Already decided elsewhere
 
@@ -45,6 +48,18 @@ rather than reopening them.
    that empty text is `None`. In Ithell: storage types, SurrealQL
    expressions (including a `computed` field's), indexes, renames, and
    `on_delete`, which is allowed only on a `Ref<T>`.
+
+   Ithell reads the model's half with cet's reader, which is built
+   (MODEL_CONSTRAINTS_PLAN decision N). `cet::Descriptor::of(field)` gives a
+   field's `constraints: Option<Constraints>`, its `validator:
+   Option<Check>` (the `check` function), and the flags `unique`,
+   `readonly` and `computed`. `Constraints` has one variant per kind:
+   `Ordered { min, max }` (each a `Bound`, whose `peek()` gives the value),
+   `Text { min_length, max_length, pattern }` and `Collection { min_items,
+   max_items }`. `unique_together` is on the struct, not a field:
+   `Descriptor::of_struct(shape)` lists each group's field names, and
+   `Descriptor::verify(shape)` refuses keys that compile but cannot all
+   hold.
 
 3. **Empty text is `None`, and Ithell enforces it** with an `ASSERT`
    (decision K-Q, point 4).
@@ -120,139 +135,220 @@ the YAML seed loader in `fixtures`.
 framework. A model gets one description, and views, editors and
 persistence are all driven from it. That is close to what facet's `Shape`
 plus `cet` gives this project, with `form!` as the editor and Ithell as the
-persistence. Todd is reading it before deciding A to L. Worth noting while
-reading: where Magritte puts a description that only one consumer uses,
-which is decision 1 above seen from the other side.
+persistence. Todd skimmed the thesis before answering A to L (box 1).
 
-## Decisions for Todd
+## What box 2 found
 
-**A. How a table is declared.** Three shapes:
+Probed 2026-12-05 in a scratch crate on facet 0.46.5 and surrealdb-types
+3.3.0 (the versions apcsp locks), with each of apcsp's enum kinds derived
+three ways: `SurrealValue`, `Facet` and serde.
 
-1. A function-like `table!` macro written at a call site, the way `form!`
-   is. Field names are checked at compile time, and it expands in a crate
-   that does not define the model.
-2. A plain builder, run once at startup, whose field names are checked
-   against the model's `Shape` then. No macro at all, so nothing to learn
-   beyond Rust, but a misspelled field is a startup panic rather than a
-   compile error.
-3. Both: the builder is the real thing, and `table!` is checked sugar over
-   it, which is the relationship `form!` has to `FormSpec`.
+1. **`Value` implements `SurrealValue`** (`kind_of()` is `Any`), and
+   `into_value` and `from_value` are the identity on it. The SDK's
+   `create`, `insert`, `update` and `upsert` take `content<D: SurrealValue>`
+   (surrealdb 3.2.4), so a model converted to a `Value` by Ithell's walk
+   can be handed to the SDK as it is, and a read can come back as a `Value`
+   for the walk to turn into the model. No wrapper type is needed for D.
 
-**B. What a declaration produces, and how the database finds a model's
-id.** Because of the orphan rule, a declaration has to produce a value or a
-type of Ithell's own (a `TableSpec<M>`, say), never an impl on the model.
-Separately: today a model must have an `id: RecordId` field. Is that still
-the rule (with the field becoming a `Ref<Self>`), or does the declaration
-name the id field?
+2. **facet reports `r#in` as `in`.** A field written `r#in`, `out` or
+   `r#type` has the `Field.name` `"in"`, `"out"` or `"type"`, with no
+   `rename`. A relation's endpoints need no rename at all, so the
+   `#[surreal(rename = "in")]` apcsp writes seven times goes away (G).
 
-**C. Where `Ref<T>` lives.** A models crate has to name it, and the model
-must not depend on a database. Three places:
+3. **facet's shape records an enum's representation, enough to reproduce
+   what apcsp stores.** With `#[facet(tag = "type", rename_all =
+   "snake_case")]`, `Shape.tag` is `Some("type")`, and every variant's
+   `rename` holds the snake_case name (`dont_accept`,
+   `accept_with_penalty_per_day`), so `rename_all` is already applied.
+   apcsp's `SurrealValue` stores a unit variant of such an enum as
+   `{ type: 'dont_accept' }` and a struct variant as its fields plus
+   `type`, which is also what serde writes. A walk that reads `tag` and
+   each variant's `rename` writes the same `Value`.
 
-1. `cet`. It is a value type any consumer reads, which is what `cet` is
-   for, and models already depend on `cet`.
-2. A small core crate in this repo with no SurrealDB dependency (`ithell`),
-   with the SurrealDB side in a second crate (`ithell-surreal`, say).
-3. `ithell` itself, depending on `surrealdb-types`, as surreal-table does
-   now. Simplest, but every models crate then builds SurrealDB's types,
-   including for the browser.
+4. **apcsp's `Magnet` needs no attribute under facet.** `SurrealValue`'s
+   default for a plain unit enum is `{ Jc: {} }`, which is why apcsp writes
+   `#[surreal(untagged)]` and a `value = "…"` on every variant to get the
+   string `'Jc'`. serde writes a plain unit enum as `"Jc"`. If Ithell's walk
+   writes an untagged-by-default unit variant the way serde does, as its
+   name, `Magnet` is stored as it is today with nothing on it.
 
-Also part of C: what its key is (any `RecordIdKey`, or only a string or a
-number), and whether `T` must be a declared table.
+5. **One more case D has to cover: a type with its own storage form.**
+   `Language` is not derived. It has a hand-written `SurrealValue` that
+   stores its alpha code as a string, while serde writes the variant name.
+   That mapping is storage-specific, so under decision 1 it cannot go on
+   the model. Ithell needs a way to register a conversion for a type,
+   keyed by its shape and declared in the storage crate, the way formoxus's
+   `types!` registers a field for a type.
 
-**D. The conversion between a model and a `Value`.** One facet walk in each
-direction. To decide: which Rust types it supports at first (apcsp needs
-structs, enums of every kind it has, `Option`, `Vec`, sets, chrono and
-possibly jiff datetimes, `Ref<T>`, `cet::Email`), and what happens on a type
-it does not support: a startup panic naming the path and type, the way
-formoxus refuses a tuple struct, or an error at the first save.
+## Decisions
 
-**E. Schema generation, and how the tables are found.** Generating
-`DEFINE TABLE`, `DEFINE FIELD` and `DEFINE INDEX` from the shape, the `cet`
-constraints and the declaration is clearly Ithell's job. Less clear is how
-it finds every table. surreal-table's derive registers each one through
-`inventory`, which only sees tables in crates linked into the binary. A
-declaration macro could register the same way, or the app could list its
-tables once, the way a formoxus `types!` list does.
+**A. How a table is declared. DECIDED (Todd, 2026-12-05): 3, as in
+formoxus.** A builder is the real thing, checked against the model's
+`Shape` when it runs, and a function-like `table!` is checked sugar over it,
+which is the relationship `form!` has to `FormSpec`. The macro expands in
+the storage crate, which does not define the model.
 
-**F. Which `cet` constraints the database enforces.** `unique` and
-`unique_together` become `UNIQUE` indexes, `readonly` becomes `READONLY`,
-and `computed` becomes a `VALUE` with the expression from the declaration.
-Open: do `min`, `max`, the lengths and `pattern` also become `ASSERT`s?
-Doing so makes the database the last line of defence against a bug in the
-app. The trap is `pattern`: `cet` checks it with `regress` (JavaScript
-syntax), and SurrealDB's `string::matches` uses Rust's `regex`. The two
-mostly agree, but they are not the same language.
+**B. What a declaration produces, and the id. DECIDED (Todd, 2026-12-05):
+a value of Ithell's own, and `id: Ref<Self>`, always present.** Because of
+the orphan rule, a declaration produces a value of Ithell's own (a
+`TableSpec<M>`, say), never an impl on the model; that part is settled.
+
+On the id, Todd asked whether the storage layer could generate the `id`
+field, then answered it himself: other readers need the id, so it has to
+be on the model. A macro outside the model cannot add a field to it anyway.
+The field's type was box 3's question 1, and Todd chose option 1:
+
+1. `id: Ref<Self>`, always present. The caller makes a fresh random id when
+   building a new model (`Ref::new()`, say), so nothing about the model
+   changes between "not saved yet" and "saved". This fits H's option 1
+   with no `Option` anywhere, and fits `feedback_random_ids.md`: SurrealDB
+   accepts a given id as readily as it makes one.
+2. `id: Option<Ref<Self>>`, `None` until the database sets it. Every reader
+   then handles a missing id, including ones that only ever see saved
+   records.
+
+Separately, whether the declaration may name a field other
+than `id` can wait until a model needs it.
+
+**C. Where `Ref<T>` lives. DECIDED (Todd, 2026-12-05): in `cet`, with
+`T: Facet`.** `T` need not be a table: in an app with no storage, a
+`Ref<T>` is just a reference to a `T`. Ithell maps it to a `RecordId`, taking
+the table name from `T`'s declaration, so a `Ref<T>` to a type with no
+declaration is an error Ithell reports (when, depends on E). This is work in
+the cet repo, ahead of Ithell's use of it. **Its key is a `String`, for now**
+(Todd, 2026-12-05, box 3 question 2): a random id in SurrealDB is a string,
+and `feedback_random_ids.md` rules out array keys.
+
+**D. The conversion between a model and a `Value`. DECIDED (Todd,
+2026-12-05): one facet walk each way, with types supported as apcsp needs
+them.** Box 2 settled the two facts it rests on: a `Value` goes to the SDK
+as it is (finding 1), and the shape carries an enum's tag and variant names
+(finding 3). Two things to carry into the build boxes: a unit enum with no
+tag is written as its variant's name (finding 4), and a type like
+`Language` with its own storage form needs a conversion registered for it
+in the storage crate (finding 5). Still to choose when it comes up: a
+startup panic or an error at the first save for an unsupported type.
+
+**E. Schema generation, and how the tables are found. DECIDED (Todd,
+2026-12-05): `table!` registers each table**, through `inventory` as
+surreal-table's derive does. Ithell generates `DEFINE TABLE`, `DEFINE
+FIELD` and `DEFINE INDEX` from the shape, the `cet` constraints and the
+declaration. The trap carries over from surreal-table: `inventory` sees
+only tables in crates linked into the binary, so the binary that writes the
+schema (apcsp's `cli gen-schema`) must link the storage crate where the
+declarations live, which it does today.
+
+**F. Which `cet` constraints the database enforces. DECIDED (Todd,
+2026-12-05): an `ASSERT` for every constraint that can be one; `pattern`
+is left out.** `unique` and `unique_together` become `UNIQUE` indexes,
+`readonly` becomes `READONLY`, `computed` becomes a `VALUE` with the
+declaration's expression, and empty text being `None` is asserted (already
+decided, point 3). `min` and `max` (rendered from `Bound::peek()` through
+the same walk as any value), the lengths and the item counts become
+`ASSERT`s. Two cannot: `pattern`, since cet's syntax (JavaScript's, through
+`regress`) and SurrealDB's (Rust's `regex`) differ, and `check`, which is a
+Rust function. Both stay checked by the app only. The paragraph below
+still applies.
 
 Also part of F, for later: Todd wants devs to be able to define constraint
 keys of their own (2026-12-05, cet's MODEL_CONSTRAINTS_PLAN, "Later:
 constraints a dev defines"). Nothing is designed, but whatever F decides
 for `cet`'s keys should not rule out a dev's key carrying its own SurrealQL.
 
-**G. Relations.** How a declaration says a table is an edge from `A` to
-`B` (enforced or not), and how its `in` and `out` fields are named. Rust
-needs `r#in`, and how facet reports a raw identifier's name is to be
-checked (box 2).
+**G. Relations. DECIDED (Todd, 2026-12-05): a separate `relation!`
+macro**, the edge-table counterpart of `table!`, saying the edge runs from
+`A` to `B` and whether it is enforced. Separate rather than a key on
+`table!` because SurrealDB declares an edge differently too (`DEFINE TABLE
+… TYPE RELATION`, with its own `IN`/`OUT` clauses). Box 2 found that `r#in`
+is reported as `in` (finding 2), so the endpoint fields need no rename.
 
-**H. What replaces `…ForCreate`.** It is the change apcsp will feel most,
-since the structs appear 44 times. Options:
+**H. What replaces `…ForCreate`. DECIDED (Todd, 2026-12-05): 1.** The
+model itself is created. Fields the database sets are not sent, and when
+the record is read back they are filled in like any other field. The id is
+not one of them: under B, the caller supplies it, so it is always sent.
+Traps for the build boxes:
 
-1. The id becomes optional, or a `Ref<Self>` the caller makes, so the model
-   itself is what gets created, and fields the database sets are simply not
-   sent. cet's decision K-Q already allows this for `computed` ("`table!`
-   may just not send it").
-2. Ithell provides a generic view over the model that leaves those fields
-   out.
-3. The app keeps its own creation structs, written by hand.
+1. A field the database sets must still have a value in the Rust struct
+   before it is saved. cet's `computed` already requires a `Default` for
+   that reason, and a `readonly` field set by a `VALUE` (apcsp's four
+   `time::now()` fields) is the same case, so it should be `computed` too.
+2. A field with a SurrealQL `DEFAULT` that is always sent never gets its
+   default. If the model always has a value, the declaration's default is
+   dead, and Ithell should say so rather than emit it.
 
-**I. How much query API Ithell provides.** Only conversion and schema,
-with apcsp's stores still writing their SurrealQL, which is where it lives
-today? Or also create, read by id, read many by id, update and delete, which
-apcsp's `GeneralStore` partly does now?
+**I. How much query API Ithell provides. DECIDED (Todd, 2026-12-05): the
+low-hanging fruit first, plus a way to run any SurrealQL through Ithell.**
+To start: create, read by id, read many by id, update and delete, which
+covers apcsp's `GeneralStore`. And an entry point that takes raw SurrealQL
+(binding values and converting results through the walk), so that every
+query apcsp writes goes through an Ithell call. As Ithell grows, the
+SurrealQL it can replace is then already gathered in those calls. Eventually
+Ithell may cover anything SurrealQL can say.
 
-**J. serde.** Dioxus server functions send models with serde, so apcsp's
-models keep serde derives either way. The question is whether Ithell uses
-serde anywhere (recommended: no, facet only), and whether an enum's
-representation can be stated once, in facet's attributes, with serde told
-to match, rather than in both.
+**J. serde. DECIDED (Todd, 2026-12-05): models keep serde for the wire,
+because it is faster than facet's serializers; Ithell itself uses facet
+only.** Box 2 found that facet's attributes carry an enum's representation
+(finding 3), so `#[surreal(tag = …, rename_all = …)]` is replaced by
+`#[facet(…)]`. `#[serde(…)]` stays, since serde's derive reads only its own
+attributes, so the representation is still written twice, now in two
+consumer-agnostic vocabularies rather than one of them storage-specific.
 
-**K. How apcsp moves over.** surreal-table and Ithell can live side by side,
-one model at a time, because each model chooses its storage by what it
-derives or declares. To decide: whether to migrate gradually, or on a
-branch all at once (`feedback_radical_refactors_on_a_branch.md`), and which
-model goes first. A leaf table with no references is the obvious first
-choice: `academic_year`, say.
+Todd asked (box 3, question 4) whether the doubling can be avoided, and if
+not, that the two must not be allowed to disagree. What is known:
 
-**L. Where apcsp's declarations go.** In the `storage` crate, beside the
-SurrealQL, so that `models` ends up with no SurrealDB dependency at all.
-That depends on C.
+1. **facet cannot read serde's attributes.** facet 0.46.5's derive ignores
+   `#[serde(…)]` entirely (the word does not appear in `facet-macros-impl`),
+   so a `Shape` never learns serde's tag.
+2. **A derive cannot add attributes to the type it derives on,** so
+   facet's derive cannot emit `#[serde(…)]` either.
+3. **An attribute macro can do both.** One written above `#[derive(…)]`
+   sees the item before the derives run, and can add `#[facet(tag = …,
+   rename_all = …)]` and, when `Serialize` or `Deserialize` is in the
+   derive list, the matching `#[serde(…)]`. This is how `serde_with`'s
+   `#[serde_as]` works. It would live in `cet`, since the representation is
+   consumer-agnostic and models already depend on `cet`. Its traps: it must
+   be written above the derive (below it, it runs too late; `serde_with`
+   documents the same rule), and it must not emit `#[serde]` on a type that
+   derives neither serde trait, which would not compile.
+4. **Otherwise, a check.** A test helper (in `cet` or Ithell) that
+   serializes each variant with serde and compares it with what the shape
+   says, failing on any difference.
+
+**K. How apcsp moves over. DECIDED (Todd, 2026-12-05): gradually, one model
+at a time,** so that surreal-table's output checks Ithell's: while a model
+still derives `SurrealTable`, the schema Ithell generates for it and the
+`Value` it converts to can be compared with surreal-table's. A leaf table
+with no references (`academic_year`, say) goes first.
+
+**L. Where apcsp's declarations go. DECIDED (Todd, 2026-12-05): in the
+`storage` crate.** The models are just models, and anything specific to
+storage lives in storage, so `models` ends up with no SurrealDB dependency.
+C puts `Ref<T>` in `cet`, which is what makes that possible.
 
 **M. The repo. DECIDED 2026-12-05 (Todd): public on GitHub,** like `cet`,
-at github.com/toddobryan/ithell. Still to do when it happens: once Ithell
-depends on `cet` by path, CI has to clone `cet` beside it, as formoxus's CI
-does.
+at github.com/toddobryan/ithell. Ithell now depends on `cet` by path
+(`../cet/cet`), and CI clones `cet` beside it, as formoxus's CI does.
 
 ## Boxes
 
-- [ ] **1.** (Todd) Read about Magritte. Note anything that changes or
-  settles A to L.
+- [x] **1.** (Todd) Read about Magritte. Skimmed 2026-12-05.
 
-- [ ] **2.** (Claude) Probe the facts the decisions lean on, and report
-  findings, not code. Three are known now: whether `Value` itself
-  implements `SurrealValue`, so the SDK accepts a converted model as-is
-  (D); what facet reports as the name of a raw-identifier field such as
-  `r#in` (G); and how facet's `tag` and `rename_all` lay out each kind of
-  enum, compared with what apcsp stores today (D, J).
+- [x] **2.** (Claude) Probe the facts the decisions lean on. Done
+  2026-12-05: see "What box 2 found".
 
-- [ ] **3.** (Todd) Decide A to L. Claude expands any letter on request.
+- [ ] **3.** (Todd) Answer what A to L left open. Answered 2026-12-05:
+  the id is `Ref<Self>` (B), its key a `String` (C), relations get
+  `relation!` (G). Left: J's point 3 or 4, an attribute macro in `cet`
+  that writes both enum attributes, or a test that they agree.
 
 - [ ] **4.** (Claude) Turn the decisions into build boxes: tests first, by
-  Claude, against the decided API; then the runtime, by Todd. This plan is
-  rewritten at that point.
+  Claude, against the decided API; then the runtime, by Todd. `Ref<T>` in
+  cet (C) comes first, since the models need it before anything here can
+  read them. This plan is rewritten at that point.
 
 - [ ] **5.** Build, per box 4.
 
 - [ ] **6.** apcsp moves onto Ithell, per K, with its `gen-schema` output
   and its tests unchanged in what they check.
 
-- [ ] **7.** Delete `reference/` here, and `crates/surreal-table` and
-  `crates/surreal-table-macros` in apcsp.
+- [ ] **7.** Delete `reference/` here, and apcsp's path dependency on it.
