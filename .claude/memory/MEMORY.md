@@ -22,6 +22,7 @@
 - [Storage separate from models](storage_separate_from_models.md) — Todd 2026-11-23: models derive only Facet, storage declared apart; orphan rule => one facet walk; the name; Magritte prior art
 - [Models stay plain](models_stay_plain.md) — no formoxus/storage-specific attributes on models; consumer-agnostic constraints (cet's) may sit on them
 - [Model constraints split](model_constraints_split.md) — DECIDED 2026-12-04 (CET_PLAN K-Q): which constraints go on the model as `cet::`, which on the type, which in `table!`/`form!`
+- [Dev-defined constraints](dev_defined_constraints.md) — IDEA Todd 2026-12-05 (in cet): devs define their own constraint keys; ithell's reader design should leave room (plan F)
 - [Random ids](feedback_random_ids.md) — every record keeps a random, meaningless id; uniqueness goes in a UNIQUE index, never a semantic/array key
 
 ## SurrealDB gotchas (from apcsp)

@@ -183,6 +183,11 @@ app. The trap is `pattern`: `cet` checks it with `regress` (JavaScript
 syntax), and SurrealDB's `string::matches` uses Rust's `regex`. The two
 mostly agree, but they are not the same language.
 
+Also part of F, for later: Todd wants devs to be able to define constraint
+keys of their own (2026-12-05, cet's MODEL_CONSTRAINTS_PLAN, "Later:
+constraints a dev defines"). Nothing is designed, but whatever F decides
+for `cet`'s keys should not rule out a dev's key carrying its own SurrealQL.
+
 **G. Relations.** How a declaration says a table is an edge from `A` to
 `B` (enforced or not), and how its `in` and `out` fields are named. Rust
 needs `r#in`, and how facet reports a raw identifier's name is to be

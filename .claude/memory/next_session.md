@@ -33,3 +33,8 @@ Done by Claude:
 Then Todd: "Make it public, then commit and push" (decision M). One
 initial commit, pushed to github.com/toddobryan/ithell. Next: box 1 (Todd,
 Magritte), box 2 (Claude, three probes), box 3 (Todd, A-L).
+
+Added after the push (uncommitted until Todd's next ithell commit): the
+dev-defined-constraints idea (`dev_defined_constraints.md`, and a paragraph
+at the end of plan decision F), and this repo's auto-memory store under
+~/.claude/projects/, seeded as a mirror of `.claude/memory/` (as cet's is).
