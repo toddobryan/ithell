@@ -1,0 +1,57 @@
+[workspace]
+resolver = "2"
+# `reference/` holds apcsp-dioxus's surreal-table and surreal-table-macros,
+# copied in on 2026-12-05 (from apcsp `db60c9b`) so the generation code they
+# already have is beside the code replacing it. They still build and test,
+# and they are deleted once apcsp has moved onto `ithell` (ITHELL_PLAN.md).
+members = ["ithell", "reference/surreal-table", "reference/surreal-table-macros"]
+
+# For the published crates. The reference crates keep their own fields.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# No `rust-version` yet: the floor comes from the dependencies, and `ithell`
+# has none so far. Add it, and a `just msrv`, when it does (cet's Cargo.toml
+# shows how).
+authors = ["Todd O'Bryan <toddobryan@gmail.com>"]
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/toddobryan/ithell"
+
+# Applied to `ithell` via `lints.workspace = true`, NOT to the reference
+# crates, which were written without them and are not being maintained.
+# `just ci` runs clippy with `-D warnings`. The same set as cet's and
+# formoxus's.
+[workspace.lints.rust]
+# A group, so it needs a lower priority than the individual lints below it.
+rust_2018_idioms = { level = "warn", priority = -1 }
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+missing_debug_implementations = "warn"
+unused_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# Bans `mod.rs`. Named for the layout it REJECTS.
+mod_module_files = "warn"
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+must_use_candidate = "allow"
+return_self_not_must_use = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+
+[workspace.dependencies]
+# The versions apcsp-dioxus uses, so the reference crates build as they did
+# there and `ithell` starts on the same SurrealDB and facet.
+chrono = { version = "0.4.5" }
+googletest = { version = "0.14.3" }
+serde = { version = "1", features = ["derive"] }
+# Without apcsp's `reqwest` feature, which ithell has no use for. That is why
+# reference/surreal-table/tests/ui/field_type_not_surreal_value.stderr differs
+# from apcsp's copy: rustc no longer offers hyper_util's `IntoValue` as a
+# second candidate.
+surrealdb-types = { version = "3.2.1" }
+trybuild = { version = "1.0.116" }
+surreal-table-macros = { path = "reference/surreal-table-macros" }

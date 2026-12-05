@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# A new push to the same branch supersedes the old run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+# ── Why the toolchain is pinned ──────────────────────────────────────────
+#
+# reference/surreal-table/tests/ui/ holds trybuild goldens that pin rustc's
+# exact wording AND spans, so on floating `stable` this repo could go red with no change
+# from anyone. The gating jobs pin; the `latest` job floats without gating.
+# The pin is rust-toolchain.toml's, repeated here; keep the two equal.
+# Because that file overrides whatever toolchain a job installs, the
+# latest job names its with `cargo +…`. (No msrv job yet: Cargo.toml has no
+# `rust-version` until `ithell` has dependencies to derive one from.)
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@nextest
+      # nextest skips doctests, so they run separately.
+      - run: cargo nextest run --workspace
+      - run: cargo test --doc --workspace
+
+  lint:
+    name: fmt + clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+
+  docs:
+    name: rustdoc
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo doc --workspace --no-deps --document-private-items
+        env:
+          RUSTDOCFLAGS: -D warnings
+
+  latest:
+    name: latest stable (non-gating)
+    runs-on: ubuntu-latest
+    # Early warning that a new Rust breaks us. If this fails and `test`
+    # passes, the usual cause is regenerated goldens:
+    #   TRYBUILD=overwrite cargo test -p surreal-table --test compile_fail
+    # then READ the diff before committing it.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rust-src
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo +stable test --workspace
+      - run: cargo +stable clippy --workspace --all-targets -- -D warnings

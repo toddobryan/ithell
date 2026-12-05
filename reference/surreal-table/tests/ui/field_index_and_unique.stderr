@@ -1,0 +1,5 @@
+error: `index` and `unique` are mutually exclusive; `unique` implies `index`
+  --> tests/ui/field_index_and_unique.rs:12:5
+   |
+12 |     name: String,
+   |     ^^^^

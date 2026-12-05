@@ -1,0 +1,11 @@
+error: Unknown field: `bogus`. Available values: `assertion`, `default`, `flexible`, `index`, `readonly`, `reference`, `type`, `unique`, `value`
+  --> tests/ui/unknown_attributes.rs:10:21
+   |
+10 |     #[surreal_table(bogus)]
+   |                     ^^^^^
+
+error: Unknown field: `alsobogus`. Available values: `assertion`, `default`, `flexible`, `index`, `readonly`, `reference`, `type`, `unique`, `value`
+  --> tests/ui/unknown_attributes.rs:12:21
+   |
+12 |     #[surreal_table(alsobogus)]
+   |                     ^^^^^^^^^

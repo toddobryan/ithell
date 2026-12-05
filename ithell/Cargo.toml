@@ -1,0 +1,21 @@
+[package]
+name = "ithell"
+description = "SurrealDB storage for plain facet models: the model derives only Facet, and the table is declared beside it"
+keywords = ["surrealdb", "facet", "database", "orm"]
+categories = ["database"]
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+# Nothing yet. Expected, per ITHELL_PLAN.md: `facet` and `facet-reflect` for
+# the model <-> value walk, `cet` (by path, `../cet/cet`, until publish) for
+# the model's constraints, `surrealdb-types` for the values.
+[dependencies]
+
+[dev-dependencies]
+googletest = { workspace = true }

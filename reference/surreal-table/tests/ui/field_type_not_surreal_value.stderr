@@ -1,0 +1,47 @@
+error[E0277]: the trait bound `NotAValue: SurrealValue` is not satisfied
+  --> tests/ui/field_type_not_surreal_value.rs:17:10
+   |
+17 |     bad: NotAValue,
+   |          ^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `SurrealValue` is not implemented for `NotAValue`
+  --> tests/ui/field_type_not_surreal_value.rs:12:1
+   |
+12 | struct NotAValue;
+   | ^^^^^^^^^^^^^^^^
+   = help: the following other types implement trait `SurrealValue`:
+             &str
+             ()
+             (A, B)
+             (A, B, C)
+             (A, B, C, D)
+             (A, B, C, D, E)
+             (A, B, C, D, E, F)
+             (A, B, C, D, E, F, G)
+           and $N others
+
+error[E0277]: `NotAValue` doesn't implement `Debug`
+  --> tests/ui/field_type_not_surreal_value.rs:14:17
+   |
+14 | #[derive(Clone, SurrealTable)]
+   |                 ^^^^^^^^^^^^ the trait `Debug` is not implemented for `NotAValue`
+   |
+help: consider annotating `NotAValue` with `#[derive(Debug)]`
+   |
+12 + #[derive(Debug)]
+13 | struct NotAValue;
+   |
+
+error[E0599]: no method named `into_value` found for struct `NotAValue` in the current scope
+  --> tests/ui/field_type_not_surreal_value.rs:14:17
+   |
+12 | struct NotAValue;
+   | ---------------- method `into_value` not found for this struct
+13 |
+14 | #[derive(Clone, SurrealTable)]
+   |                 ^^^^^^^^^^^^ method not found in `NotAValue`
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `into_value`, perhaps you need to implement it:
+           candidate #1: `SurrealValue`
+   = note: this error originates in the derive macro `::surrealdb_types::SurrealValue` (in Nightly builds, run with -Z macro-backtrace for more info)

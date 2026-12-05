@@ -1,0 +1,9 @@
+# The one toolchain every machine and CI's gating jobs build with, equal to
+# cet's, formoxus's and apcsp-dioxus's pins: apcsp builds this repo from
+# source, and reference/surreal-table/tests/ui/ holds trybuild goldens that pin
+# rustc's exact wording and spans. Bump the four repos together, with CI's
+# pins in .github/workflows/ci.yml and any regenerated goldens in the same
+# commit. `rust-src` keeps rustc's diagnostics the same on every machine.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy", "rust-src"]

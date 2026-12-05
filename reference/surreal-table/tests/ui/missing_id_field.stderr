@@ -1,0 +1,5 @@
+error: Deriving SurrealTable requires an `id: RecordId` field
+ --> tests/ui/missing_id_field.rs:7:8
+  |
+7 | struct Question {
+  |        ^^^^^^^^

@@ -1,0 +1,33 @@
+[package]
+name = "surreal-table"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+surrealdb-types = { workspace = true }
+surreal-table-macros = { workspace = true, optional = true }
+inventory = "0.3"
+chrono.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+googletest.workspace = true
+trybuild.workspace = true
+
+[features]
+# The derive is the whole point of the crate, so it's on by default. Anyone who
+# genuinely wants only the trait can still opt out with
+# `default-features = false`.
+default = ["derive"]
+derive = ["dep:surreal-table-macros"]
+
+# Still gated, so `--no-default-features` skips these cleanly rather than failing
+# to find the macro. With `derive` in `default`, a plain `cargo test` runs them.
+[[test]]
+name = "derive"
+required-features = ["derive"]
+
+# Empty on purpose: this copy keeps the lints it was written under, not the
+# workspace's stricter set, since it is reference only (see the root Cargo.toml).
+[lints]

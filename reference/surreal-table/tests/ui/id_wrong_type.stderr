@@ -1,0 +1,5 @@
+error: Deriving SurrealTable requires `id` to be a `RecordId`
+ --> tests/ui/id_wrong_type.rs:9:5
+  |
+9 |     id: String,
+  |     ^^^^^^^^^^

@@ -1,0 +1,3 @@
+# Product names pedantic's `doc_markdown` would otherwise want in backticks.
+# `..` keeps clippy's own defaults (`GitHub`, `JavaScript`, …).
+doc-valid-idents = ["SurrealDB", "SurrealQL", ".."]

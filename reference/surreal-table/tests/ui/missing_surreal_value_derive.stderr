@@ -1,0 +1,39 @@
+error[E0405]: cannot find trait `SurrealValue` in this scope
+ --> tests/ui/missing_surreal_value_derive.rs:6:17
+  |
+6 | #[derive(Clone, SurrealTable)]
+  |                 ^^^^^^^^^^^^ not found in this scope
+  |
+note: similarly named trait `SurrealTable` defined here
+ --> src/table.rs
+  |
+  | pub trait SurrealTable: Clone + SurrealValue {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = note: this error originates in the derive macro `::surrealdb_types::SurrealValue` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `Question: SurrealValue` is not satisfied
+ --> tests/ui/missing_surreal_value_derive.rs:7:8
+  |
+7 | struct Question {
+  |        ^^^^^^^^ unsatisfied trait bound
+  |
+help: the trait `SurrealValue` is not implemented for `Question`
+ --> tests/ui/missing_surreal_value_derive.rs:7:1
+  |
+7 | struct Question {
+  | ^^^^^^^^^^^^^^^
+  = help: the following other types implement trait `SurrealValue`:
+            &str
+            ()
+            (A, B)
+            (A, B, C)
+            (A, B, C, D)
+            (A, B, C, D, E)
+            (A, B, C, D, E, F)
+            (A, B, C, D, E, F, G)
+          and $N others
+note: required by a bound in `SurrealTable`
+ --> src/table.rs
+  |
+  | pub trait SurrealTable: Clone + SurrealValue {
+  |                                 ^^^^^^^^^^^^ required by this bound in `SurrealTable`

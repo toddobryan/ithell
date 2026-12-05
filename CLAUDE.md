@@ -1,0 +1,63 @@
+# ithell
+
+SurrealDB storage for plain [`facet`](https://facet.rs) models, named after
+Ithell Colquhoun, the British surrealist who spent years on occult
+correspondences, which is what a storage layer is: a mapping between model
+and table. Started 2026-12-05. It replaces apcsp-dioxus's `surreal-table`
+and `surreal-table-macros`, which derive storage onto the model. Here the
+model derives only `Facet`, its constraints come from `cet`, and the table
+is declared in this layer instead.
+
+Sibling checkouts: `../apcsp-dioxus` (the app that will use this),
+`../cet` (constraints and value types), `../formoxus` (forms, the same
+reflect-over-the-shape approach; its `.claude/memory/` holds much of the
+design reasoning these notes link to).
+
+## Workspace layout
+
+```
+ithell/      — the crate. Empty until ITHELL_PLAN.md's decisions are taken.
+reference/   — surreal-table and surreal-table-macros, copied from apcsp
+               `db60c9b` (2026-12-05) to read beside the replacement. They
+               build and test, are not maintained, and are deleted at the
+               end (plan box 7). Workspace lints do not apply to them.
+```
+
+## Rules a change here must keep
+
+1. **The model stays plain.** Nothing storage-specific is written on a
+   model: no derive, no `#[facet(ithell::…)]`, no trait impl on it.
+   Constraints that any consumer cares about go on the model through
+   `cet`; the rest is declared here (`models_stay_plain.md`).
+2. **No `cet` rule is redefined here.** `cet` says what is true of the
+   data; this crate says how SurrealDB stores and enforces it.
+3. **One facet walk, not per-type impls,** between a model and a
+   `surrealdb_types::Value` (the orphan rule; ITHELL_PLAN "already decided"
+   4).
+
+## Plans
+
+- `ITHELL_PLAN.md`: the crate. DRAFT, decisions A to L open (M decided: public).
+
+## How Todd works
+
+The same as in formoxus and cet: Todd writes the core library code; Claude
+writes tests first, plans, docs and memory, and investigates. Plans give
+what, why and traps, not finished code, unless Todd asks. Commit and push
+only when told. Replies: numbers for Todd to act on, letters for him to
+answer.
+
+## Testing
+
+`googletest` (`#[gtest]`, `expect_that!`) throughout. trybuild goldens pin
+compile errors, spans included; regenerate with `TRYBUILD=overwrite`, then
+read the diff. The toolchain is pinned (`rust-toolchain.toml`) because
+goldens depend on it; keep it equal to cet's, formoxus's and apcsp's.
+
+`just ci` runs fmt, clippy, tests and docs. Run `just hooks` once per clone
+for the pre-commit fmt check.
+
+## `.claude/memory/`
+
+Start at its `MEMORY.md`. Write new memories there and to the session
+auto-memory.

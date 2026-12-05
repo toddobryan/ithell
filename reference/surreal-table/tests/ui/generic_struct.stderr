@@ -1,0 +1,5 @@
+error: SurrealTable cannot be derived for generic structs
+ --> tests/ui/generic_struct.rs:7:16
+  |
+7 | struct Question<T> {
+  |                ^^^

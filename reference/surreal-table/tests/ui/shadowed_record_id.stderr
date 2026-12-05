@@ -1,0 +1,8 @@
+error[E0308]: mismatched types
+  --> tests/ui/shadowed_record_id.rs:14:9
+   |
+14 |     id: RecordId,
+   |         ^^^^^^^^
+   |         |
+   |         expected `RecordId`, found `String`
+   |         expected `surrealdb_types::RecordId` because of return type
