@@ -3,12 +3,14 @@
 **Index rule: one line per entry, under ~200 chars. Detail goes in the topic file, never here.**
 
 ## Start here / how Todd works
-- [**START HERE: next session**](next_session.md) — 2026-12-05: A-L + box 3 answered but J (cet attr macro vs agreement test); box 2 done; cet path dep; apcsp uses reference/ by path
+- [**START HERE: next session**](next_session.md) — 2026-12-05: decisions split to ITHELL_DECISIONS.md; ITHELL_PLAN = 12 flat boxes; work now in cet (REF_AND_REPR, A-J for Todd)
+- [**SurrealDB 4.0.2: IN PROGRESS**](surrealdb_4_upgrade.md) — ithell bumped + green (uncommitted), findings unchanged; apcsp side in apcsp's memory; PR rynoV#55
 - [User role](user_role.md) — Todd writes core library code; I write tests, plans, memory, investigate; he edits the same files concurrently — re-read first
 - [Todd owns the runtime](feedback_todd_owns_the_runtime.md) — plans give what, why, traps; no finished code unless he asks; tests ahead: NO implementation; docs + dev-facing messages are MINE
 - [Show scope before writing code](feedback_show_scope_before_writing_code.md) — RECURRING: a "yeah" is not approval to write code; say what would change, then wait
 - [Reply format](feedback_numbered_not_bulleted.md) — replies: NUMBERS for him to act on, LETTERS to respond to, no bullets
 - [Plan task-list format](feedback_plan_task_list_format.md) — plans render in VS Code preview: `- [ ] **N.** …` + blank line before lists
+- [Decisions and plan in two files](feedback_decisions_and_plan_in_two_files.md) — FOO_DECISIONS.md (why) + FOO_PLAN.md (flat boxes), open side by side; never nest boxes
 - [Plans spell out the why](feedback_plans_spell_out_the_why.md) — steps Todd implements get full plain sentences, not telegraphic shorthand
 - [Straight double quotes](feedback_straight_quotes.md) — emitted text quotes values with straight double quotes, never curly or single
 - [Dev vs user](dev_vs_user_vocabulary.md) — "dev" builds an app, "user" uses that app; correct Todd when he slips

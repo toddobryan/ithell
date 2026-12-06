@@ -5,7 +5,7 @@ resolver = "2"
 # already have is beside the code replacing it. apcsp depends on them by path
 # (`../ithell/reference/surreal-table`) and no longer has its own copy, so a
 # fix apcsp needs is made here. They are deleted once apcsp has moved onto
-# `ithell` (ITHELL_PLAN.md box 7).
+# `ithell` (ITHELL_PLAN.md box 12).
 members = ["ithell", "reference/surreal-table", "reference/surreal-table-macros"]
 
 # For the published crates. The reference crates keep their own fields.
@@ -55,7 +55,7 @@ serde = { version = "1", features = ["derive"] }
 # reference/surreal-table/tests/ui/field_type_not_surreal_value.stderr differs
 # from apcsp's copy: rustc no longer offers hyper_util's `IntoValue` as a
 # second candidate.
-surrealdb-types = { version = "3.2.1" }
+surrealdb-types = { version = "4.0.2" }
 trybuild = { version = "1.0.116" }
 surreal-table-macros = { path = "reference/surreal-table-macros" }
 # Its own repo (github.com/toddobryan/cet), checked out beside this one, as

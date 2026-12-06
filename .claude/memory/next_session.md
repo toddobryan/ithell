@@ -1,14 +1,17 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-05 (2nd session): A-L + box 3 answered (id Ref<Self>, String key, relation!) except J: cet attribute macro vs agreement test; box 2 DONE; cet path dep; apcsp uses ../ithell/reference by path; COMMITTED both repos. Next: J, then box 4 (Ref<T> in cet first)"
+description: "HANDOFF. 2026-12-05 (2nd session): all decided; ITHELL_PLAN.md renamed ITHELL_DECISIONS.md, NEW ITHELL_PLAN.md = 12 flat boxes (1-2 cet: Ref<T>, repr macro; 3-9 ithell; 10-11 apcsp; 12 delete reference/). Now in cet: its REF_AND_REPR plan. Uncommitted: the split + J text"
 metadata:
   type: project
 ---
 
+**SurrealDB 4.0.2 upgrade IN PROGRESS** ([[surrealdb-4-upgrade]]): ithell's
+`surrealdb-types` bump is uncommitted and must be committed WITH apcsp's.
+
 ## ▶ 2026-12-05, second session: decisions taken, probes done
 
-Todd answered A-L in chat; they are written into ITHELL_PLAN's
-"Decisions" with his reasons. In short: A builder + `table!` sugar (as
+Todd answered A-L in chat; they are written into ITHELL_DECISIONS.md's
+"Decisions" (the old ITHELL_PLAN.md, renamed) with his reasons. In short: A builder + `table!` sugar (as
 formoxus); C `Ref<T>` goes in CET, `T: Facet`, not necessarily a table;
 E `table!` registers via inventory; F ASSERT everything except `pattern`
 (and `check`); G leaning `relation!`; H create the model itself, don't send
@@ -29,7 +32,15 @@ stating the enum representation twice (facet + serde). facet's derive
 ignores `#[serde]` (probed: no "serde" in facet-macros-impl), and a derive
 can't add attributes; an ATTRIBUTE macro in cet above the derive could
 write both (serde_with's `#[serde_as]` pattern). Else a test that they
-agree. Todd picks. Then box 4: build boxes, `Ref<T>` in cet first.
+agree. Todd asked whether to just forbid facet's tag/rename and use serde's:
+NO, measured: SurrealDB 3 takes SurrealValue, its serde route
+(`SerdeWrapper`) stores a nested chrono DateTime as a plain string, and
+cet's Ref<T> would be a string too, so the walk is facet and needs facet's
+names (plan J points 5-6). DECIDED: attribute macro in cet (Todd, reluctantly);
+suggested design: dev writes #[facet(...)], macro mirrors it to #[serde(...)]. Then the plan was split (Todd: decisions and work in two files, side by side):
+ITHELL_DECISIONS.md (why) and a new ITHELL_PLAN.md, 12 flat boxes. Boxes
+1-2 are cet's, planned in cet's REF_AND_REPR_{DECISIONS,PLAN}.md; next
+work is there.
 
 Also done this session, COMMITTED in both repos (Todd: "commit both"):
 

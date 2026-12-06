@@ -7,5 +7,6 @@
 //! happens to a reference when its target is deleted) is declared here,
 //! beside the model, never on it.
 //!
-//! Nothing is built yet: see `ITHELL_PLAN.md` at the repo root. It replaces
-//! apcsp-dioxus's `surreal-table`, whose code is in `reference/` until then.
+//! Nothing is built yet. At the repo root, `ITHELL_DECISIONS.md` has the
+//! design and `ITHELL_PLAN.md` the work. It replaces apcsp-dioxus's
+//! `surreal-table`, whose code is in `reference/` until then.

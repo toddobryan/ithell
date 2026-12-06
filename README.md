@@ -9,7 +9,7 @@ can read them. What only the database needs, such as an index or what
 happens to a reference when its target is deleted, is declared in ithell,
 beside the model.
 
-**Status:** not yet built. See `ITHELL_PLAN.md`.
+**Status:** not yet built. See `ITHELL_DECISIONS.md` for the design and `ITHELL_PLAN.md` for the work.
 
 ## License
 

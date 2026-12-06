@@ -12,7 +12,7 @@ repository.workspace = true
 [lints]
 workspace = true
 
-# Expected too, per ITHELL_PLAN.md: `facet` and `facet-reflect` for the
+# Expected too, per ITHELL_PLAN.md box 3: `facet` and `facet-reflect` for the
 # model <-> value walk (the same 0.46 as cet's, or the shapes are two
 # unrelated types), `surrealdb-types` for the values.
 [dependencies]

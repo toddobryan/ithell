@@ -16,7 +16,7 @@ design reasoning these notes link to).
 ## Workspace layout
 
 ```
-ithell/      — the crate. Empty until ITHELL_PLAN.md's decisions are taken.
+ithell/      — the crate. Empty until ITHELL_PLAN.md's first boxes are built.
 reference/   — surreal-table and surreal-table-macros, moved from apcsp
                `db60c9b` (2026-12-05) to read beside the replacement. apcsp
                depends on them here by path and has no copy of its own, so
@@ -34,12 +34,16 @@ reference/   — surreal-table and surreal-table-macros, moved from apcsp
 2. **No `cet` rule is redefined here.** `cet` says what is true of the
    data; this crate says how SurrealDB stores and enforces it.
 3. **One facet walk, not per-type impls,** between a model and a
-   `surrealdb_types::Value` (the orphan rule; ITHELL_PLAN "already decided"
+   `surrealdb_types::Value` (the orphan rule; ITHELL_DECISIONS "already decided"
    4).
 
 ## Plans
 
-- `ITHELL_PLAN.md`: the crate. DRAFT, decisions A to L open (M decided: public).
+- `ITHELL_DECISIONS.md`: what Ithell is, the probe findings, and decisions
+  A to M. All DECIDED 2026-12-05.
+- `ITHELL_PLAN.md`: the work, as one list of boxes: cet's `Ref<T>` and
+  representation macro, then Ithell itself, then apcsp's move onto it, then
+  deleting `reference/`. Not started.
 
 ## How Todd works
 
