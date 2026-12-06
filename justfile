@@ -1,5 +1,7 @@
 # Everything CI runs, in CI's order, so a red build is reproducible locally.
-# No `msrv` yet: see Cargo.toml's [workspace.package].
+# No `msrv`: the floor (Cargo.toml's `rust-version`) equals the pinned
+# toolchain, so the pinned jobs already check it. Add one once the pin moves
+# past it, as cet's justfile did before.
 ci: fmt clippy test docs
 
 fmt:

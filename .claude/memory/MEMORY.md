@@ -3,8 +3,8 @@
 **Index rule: one line per entry, under ~200 chars. Detail goes in the topic file, never here.**
 
 ## Start here / how Todd works
-- [**START HERE: next session**](next_session.md) — 2026-12-05: decisions split to ITHELL_DECISIONS.md; ITHELL_PLAN = 12 flat boxes; work now in cet (REF_AND_REPR, A-J for Todd)
-- [**SurrealDB 4.0.2: IN PROGRESS**](surrealdb_4_upgrade.md) — ithell bumped + green (uncommitted), findings unchanged; apcsp side in apcsp's memory; PR rynoV#55
+- [**START HERE: next session**](next_session.md) — 2026-12-06: boxes 1-3 done (cet Ref + #[cet::serde]; deps, floor 1.100); NEXT box 4, agree the builder API with Todd first
+- [SurrealDB 4.0.2: DONE](surrealdb_4_upgrade.md) — ithell committed 39eca77, apcsp 2026-12-05; findings unchanged; apcsp leftovers (session-store patch) in apcsp memory
 - [User role](user_role.md) — Todd writes core library code; I write tests, plans, memory, investigate; he edits the same files concurrently — re-read first
 - [Todd owns the runtime](feedback_todd_owns_the_runtime.md) — plans give what, why, traps; no finished code unless he asks; tests ahead: NO implementation; docs + dev-facing messages are MINE
 - [Show scope before writing code](feedback_show_scope_before_writing_code.md) — RECURRING: a "yeah" is not approval to write code; say what would change, then wait
@@ -33,6 +33,7 @@
 
 ## Gotchas
 - [Toolchain pin & goldens](toolchain_pin_and_goldens.md) — 1.100.1 + rust-src pinned, bumped with cet/formoxus/apcsp; a golden flips on another stable OR missing rust-src
+- [rust-version floor](rust_version_floor.md) — 1.100 in cet+ithell (smallvec rc.1 via facet-reflect), no msrv job until the pin passes it; resolver 2 ignores rust-version
 - [Mutation restore keeps the mutant](mutation_restore_mtime.md) — restoring a file by moving a backup back leaves an old mtime; touch it
 - [Scratch copies need their own target](scratch_copies_need_their_own_target.md) — a copy sharing the repo's `target` reads stale builds as fresh
 - [facet 0.50 compatibility](facet_050_compatibility.md) — stay on 0.46.5 until 0.50 is stable; rc.7 changes `Attr` fields to methods

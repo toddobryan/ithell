@@ -12,9 +12,11 @@ members = ["ithell", "reference/surreal-table", "reference/surreal-table-macros"
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-# No `rust-version` yet: the floor comes from the dependencies, and `ithell`
-# has none so far. Add it, and a `just msrv`, when it does (cet's Cargo.toml
-# shows how).
+# The highest floor in `ithell`'s tree: smallvec 2.0.0-rc.1, through
+# facet-reflect 0.46.5, which accepts any smallvec 2 pre-release (resolver 2
+# picks the newest whatever this says). The same as cet's. It equals the
+# pinned toolchain, so there is no `just msrv` until the pin moves past it.
+rust-version = "1.100"
 authors = ["Todd O'Bryan <toddobryan@gmail.com>"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/toddobryan/ithell"
@@ -46,7 +48,7 @@ missing_panics_doc = "allow"
 
 [workspace.dependencies]
 # The versions apcsp-dioxus uses, so the reference crates build as they did
-# there and `ithell` starts on the same SurrealDB and facet. Inside apcsp's
+# there and `ithell` is on the same SurrealDB. Inside apcsp's
 # build, apcsp's own versions and features are the ones used.
 chrono = { version = "0.4.5" }
 googletest = { version = "0.14.3" }
@@ -57,6 +59,12 @@ serde = { version = "1", features = ["derive"] }
 # second candidate.
 surrealdb-types = { version = "4.0.2" }
 trybuild = { version = "1.0.116" }
+# The same versions as cet's: two minor versions of facet are two unrelated
+# `Facet` traits, and a model's shape from one cannot be read by the other.
+# No features on `facet`, as in cet; `facet-reflect` without its default
+# `regex`, which nothing here needs.
+facet = { version = "0.46.5" }
+facet-reflect = { version = "0.46.5", default-features = false, features = ["std"] }
 surreal-table-macros = { path = "reference/surreal-table-macros" }
 # Its own repo (github.com/toddobryan/cet), checked out beside this one, as
 # formoxus and apcsp do. A path dependency until both are published, so a

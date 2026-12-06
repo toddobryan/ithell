@@ -794,7 +794,10 @@ name = "ithell"
 version = "0.1.0"
 dependencies = [
  "cet",
+ "facet",
+ "facet-reflect",
  "googletest",
+ "surrealdb-types",
 ]
 
 [[package]]

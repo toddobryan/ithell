@@ -1,6 +1,6 @@
 # ITHELL_PLAN: building Ithell, and moving apcsp onto it
 
-**Status: 2026-12-05, not started.** Every decision this plan builds on is
+**Status: 2026-12-06, boxes 1 to 3 done; box 4 next.** Every decision this plan builds on is
 in `ITHELL_DECISIONS.md`, by its letter (A to M) and its probe findings
 (box 2's 1 to 5, J's 5 and 6). This plan is the work: the boxes in order,
 each one small enough to finish and merge on its own.
@@ -38,16 +38,20 @@ the order.
   and `untagged`, and writes `rename_all` as a `rename` per name, by
   facet's rule, since facet and serde split acronyms differently.
 
-- [ ] **3.** (Claude) **Dependencies and the floor.** `ithell` gains
+- [x] **3.** (Claude) **Dependencies and the floor.** `ithell` gains
   `facet` and `facet-reflect` at 0.46.5, the same as cet's, because two
   minor versions of facet are two unrelated `Facet` traits and nothing
-  would compile; and `surrealdb-types` at its latest major, 4 (4.0.2 on
-  2026-12-05; the workspace and apcsp are still on 3). The SurrealDB
-  findings in `ITHELL_DECISIONS.md` (box 2's finding 1, J's finding 5)
-  were measured on 3, so they are probed again after the bump. The
-  workspace then has a
-  `rust-version`, derived from those dependencies, with a `just msrv`
-  recipe and a CI job to check it, as cet has. No runtime code.
+  would compile; and `surrealdb-types` at its latest major, 4. The
+  workspace then has a `rust-version`, derived from those dependencies.
+  No runtime code. DONE 2026-12-06: `surrealdb-types` 4.0.2 (the whole
+  workspace moved with apcsp on 2026-12-05, and the SurrealDB findings in
+  `ITHELL_DECISIONS.md` were probed again on it, unchanged). The floor is
+  1.100, not facet's 1.90: facet-reflect accepts any smallvec 2
+  pre-release, and smallvec 2.0.0-rc.1 needs 1.100. cet had claimed 1.90
+  only because its lockfile held an older pre-release; it now says 1.100
+  too. Since that equals the pinned toolchain, Todd chose no `just msrv`
+  and no CI job in either repo until the pin moves past it. Until box 4
+  uses them, cargo warns that `cet` and `surrealdb-types` are unused.
 
 - [ ] **4.** **The declaration builder,** per decisions A and B. A value of
   Ithell's own (a `TableSpec<M>` or whatever Todd names it) built at startup

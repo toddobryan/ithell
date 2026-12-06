@@ -1,12 +1,29 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-05 (2nd session): all decided; ITHELL_PLAN.md renamed ITHELL_DECISIONS.md, NEW ITHELL_PLAN.md = 12 flat boxes (1-2 cet: Ref<T>, repr macro; 3-9 ithell; 10-11 apcsp; 12 delete reference/). Now in cet: its REF_AND_REPR plan. Uncommitted: the split + J text"
+description: "HANDOFF. 2026-12-06: cet REF_AND_REPR done; ithell pending work committed (39eca77); floor 1.100 in cet+ithell, no msrv; box 3 DONE. NEXT: box 4 (builder), agree API with Todd first"
 metadata:
   type: project
 ---
 
-**SurrealDB 4.0.2 upgrade IN PROGRESS** ([[surrealdb-4-upgrade]]): ithell's
-`surrealdb-types` bump is uncommitted and must be committed WITH apcsp's.
+## ▶ 2026-12-06: cet done, ithell committed, box 3 DONE
+
+cet's REF_AND_REPR work (`Ref<T>`, `#[cet::serde]`) is done and pushed,
+so ITHELL_PLAN boxes 1-2 are ticked. Todd: "A yes, B (ii), go ahead with
+box 3", then "make the change in cet and commit and push".
+
+1. ithell's pending work (SurrealDB 4.0.2 bump, decisions/plan split, B/H
+   revisions) COMMITTED and pushed: 39eca77.
+2. cet: rust-version 1.100, msrv recipe + CI job removed, lock on smallvec
+   rc.1; pushed 99f2aba ([[rust-version-floor]]).
+3. Box 3 DONE (uncommitted when written): facet, facet-reflect (no
+   `regex`), surrealdb-types in `ithell`; `rust-version = "1.100"`; no
+   msrv. cargo warns `cet`/`surrealdb-types` unused until box 4.
+
+**NEXT: box 4, the declaration builder.** Agree the API with Todd first
+(names are his), then I write tests with NO implementation
+([[feedback-todd-owns-the-runtime]], [[feedback-show-scope-before-writing-code]]).
+
+SurrealDB 4.0.2 upgrade DONE on both sides ([[surrealdb-4-upgrade]]).
 
 ## ▶ 2026-12-05, second session: decisions taken, probes done
 

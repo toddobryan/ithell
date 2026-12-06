@@ -1,9 +1,11 @@
 ---
 name: surrealdb-4-upgrade
-description: "IN PROGRESS 2026-12-05 (Todd asked): SurrealDB 4.0.2. ithell bumped (surrealdb-types 4.0.2, green, UNCOMMITTED, required by apcsp); findings re-probed, unchanged; apcsp side continues in apcsp memory surrealdb_4_upgrade.md"
+description: "DONE 2026-12-06: ithell on surrealdb-types 4.0.2 (committed 39eca77), apcsp committed 2026-12-05; findings unchanged; apcsp leftovers in apcsp memory surrealdb_4_upgrade.md"
 metadata:
   type: project
 ---
+
+**DONE 2026-12-06:** ithell's bump committed and pushed (39eca77).
 
 **Status 2026-12-05 (later):** STARTED, same day. ithell's root
 `Cargo.toml` asks for `surrealdb-types` 4.0.2 (UNCOMMITTED): required, since
