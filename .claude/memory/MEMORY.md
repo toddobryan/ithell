@@ -3,7 +3,7 @@
 **Index rule: one line per entry, under ~200 chars. Detail goes in the topic file, never here.**
 
 ## Start here / how Todd works
-- [**START HERE: next session**](next_session.md) — 2026-12-06: boxes 1-3 done (cet Ref + #[cet::serde]; deps, floor 1.100); NEXT box 4, agree the builder API with Todd first
+- [**START HERE: next session**](next_session.md) — 2026-12-06: boxes 1-3 done; box 4 API decided (N-S), tests written, uncommitted; Todd writes TableSpec next
 - [SurrealDB 4.0.2: DONE](surrealdb_4_upgrade.md) — ithell committed 39eca77, apcsp 2026-12-05; findings unchanged; apcsp leftovers (session-store patch) in apcsp memory
 - [User role](user_role.md) — Todd writes core library code; I write tests, plans, memory, investigate; he edits the same files concurrently — re-read first
 - [Todd owns the runtime](feedback_todd_owns_the_runtime.md) — plans give what, why, traps; no finished code unless he asks; tests ahead: NO implementation; docs + dev-facing messages are MINE

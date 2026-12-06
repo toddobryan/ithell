@@ -1,6 +1,6 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-06: cet REF_AND_REPR done; ithell pending work committed (39eca77); floor 1.100 in cet+ithell, no msrv; box 3 DONE. NEXT: box 4 (builder), agree API with Todd first"
+description: "HANDOFF. 2026-12-06: boxes 1-3 DONE + pushed; box 4 API DECIDED (ITHELL_DECISIONS N-S), tests written (table_spec.rs, table_spec_caller.rs), UNCOMMITTED; just ci red until Todd writes TableSpec"
 metadata:
   type: project
 ---
@@ -19,7 +19,19 @@ box 3", then "make the change in cet and commit and push".
    `regex`), surrealdb-types in `ithell`; `rust-version = "1.100"`; no
    msrv. cargo warns `cet`/`surrealdb-types` unused until box 4.
 
-**NEXT: box 4, the declaration builder.** Agree the API with Todd first
+**Box 4: API DECIDED (N-S), tests WRITTEN, uncommitted.** Todd said yes to
+A-F of my proposal: `TableSpec<M>`, `&str` facet names, panics +
+`#[track_caller]`, `.build()` -> `Table<M>`; one with_assert per field; heck snake_case names (all confirmed by Todd),
+schemafull default, every Ref a REFERENCE, on_delete on Ref/Option/Vec/
+set/all-Ref enum. Todd mid-turn: `table!` is THE normal way (as `form!`),
+compile errors there; the builder's runtime panics are the backstop.
+Tests: `ithell/tests/table_spec.rs` (41) + `table_spec_caller.rs` (panic
+location; own binary since it swaps the panic hook). Models checked in a
+scratch crate (no ithell code); facet's shape Display gives
+`Option<Ref<X>>` etc. as the messages assume. The only accessor tests use
+is `Table::name()`. NEXT: Todd writes the builder; I review it.
+
+**Before that, box 4 was:** Agree the API with Todd first
 (names are his), then I write tests with NO implementation
 ([[feedback-todd-owns-the-runtime]], [[feedback-show-scope-before-writing-code]]).
 

@@ -1,8 +1,8 @@
 # ITHELL_DECISIONS: SurrealDB storage for plain facet models
 
-**Status: DECIDED, 2026-12-05.** What Ithell is, what it replaces, what the
-probes found, and decisions A to M, all taken by Todd the day the repo was
-made. The work they lead to is `ITHELL_PLAN.md`. This file was
+**Status: DECIDED, 2026-12-05, and N to S 2026-12-06.** What Ithell is,
+what it replaces, what the probes found, and decisions A to M, all taken
+by Todd the day the repo was made; N to S are box 4's API. The work they lead to is `ITHELL_PLAN.md`. This file was
 `ITHELL_PLAN.md` until then; its first three boxes, which got to these
 decisions, are recorded at the end.
 
@@ -391,6 +391,91 @@ C puts `Ref<T>` in `cet`, which is what makes that possible.
 **M. The repo. DECIDED 2026-12-05 (Todd): public on GitHub,** like `cet`,
 at github.com/toddobryan/ithell. Ithell now depends on `cet` by path
 (`../cet/cet`), and CI clones `cet` beside it, as formoxus's CI does.
+
+## Box 4: the declaration builder
+
+Proposed by Claude and DECIDED by Todd, 2026-12-06, from every storage
+attribute apcsp's models carry today. Its tests are `ithell/tests/table_spec.rs`
+and `ithell/tests/table_spec_caller.rs`.
+
+**N. The type. DECIDED: `TableSpec<M>`,** made with `TableSpec::new()` and
+set up with `with_*` calls, as formoxus's `FormSpec` is. A declaration in
+apcsp's `storage` crate reads:
+
+```rust
+pub fn question_number() -> Table<QuestionNumber> {
+    TableSpec::new()                                  // "question_number", SCHEMAFULL
+        .with_on_delete("question", OnDelete::Reject)
+        .with_type("data", "object")
+        .with_flexible("data")
+        .with_computed("created_at", "time::now()")
+        .with_index("number")
+        .build()
+}
+```
+
+What it declares, against surreal-table's attribute and apcsp's count of
+uses: `with_type(field, "…")`, a SurrealQL type replacing the derived one
+(`type`, 5); `with_flexible(field)` (`flexible`, 5); `with_computed(field,
+"…")`, only on a field cet marks `computed` (`value`, 6); `with_assert(field,
+"…")`, added to cet's `ASSERT`s, for a rule across fields (`assertion`, 2);
+`with_index(field)` (`index`, 6); `with_on_delete(field, OnDelete::…)`, with
+SurrealDB's five choices, `Reject`, `Cascade`, `Ignore`, `Unset` and
+`Then(…)` (`reference(on_delete)`, 5); `schemaless()` (1); `with_name("…")`
+(`table_name`, 0). Gone rather than carried over: `type = "int"` and its
+`assertion` (a `u32` field and cet's `min`), `unique` and `unique_together`
+(cet's, on the model), and the email `assertion` (cet's `Email`). Left out
+until a model needs them: `default` (none in apcsp; H's second trap is box
+6's) and an index over several fields (none).
+
+**O. How a field is named. DECIDED: a `&str`, the field's facet name,**
+so `r#in` is `"in"` and a renamed field is named by its rename, which is
+also the column's name. Only a field of `M` itself, not one inside it: apcsp
+declares nothing on a nested field. Each `with_*` checks the name against
+`M`'s shape when it is called, and is `#[track_caller]`, so a misspelling
+panics at the dev's own line. `table!` (box 7) makes these compile errors.
+**`table!` is the normal way to declare a table** (Todd, 2026-12-06, as
+`form!` is in formoxus): it should catch as much as it can at compile
+time. A dev who calls `TableSpec::new()` directly may get those same
+mistakes only at run time, and that is the risk they take by not using
+the macro. The builder's panics are the backstop, not the main check.
+A typed path like formoxus's `path!` was more than one level of fields
+needs.
+
+**P. Mistakes panic, and `.build()` finishes. DECIDED.** A declaration runs
+once, at startup, so a `Result` would only be unwrapped. `new()` checks the
+id (`id: Ref<M>`, never an `Option`); each `with_*` checks what it can see
+alone; and `.build()` checks what needs the whole declaration, such as a
+`computed` field with no expression. `table!` calls `.build()` itself. It
+returns a `Table<M>`, a different type from `TableSpec<M>`, so an unfinished
+declaration cannot be registered or used (box 7 registers a `Table`).
+
+**Q. Schemafull by default. DECIDED.** apcsp has 14 schemafull tables and
+one schemaless, and Ithell knows every field. `schemaless()` is the way out.
+
+**R. Every `Ref` is a `REFERENCE`, automatically. DECIDED.** Every `Ref`
+field of apcsp's that is not a relation's `in` or `out` carries `reference`
+today, and the only one without it is a computed field on a relation. So
+a table's `Ref` fields are all `REFERENCE`, and `with_on_delete` says what
+happens when the target is deleted (SurrealDB's default, `IGNORE`, if not
+said). A relation's `in` and `out` are box 8's.
+
+**S. What `on_delete` accepts. DECIDED: a `Ref<T>`, an `Option`, `Vec` or
+set of one, or an enum whose every variant holds only a `Ref`.** The last
+is for the two fields that hold `surrealdb_types::Either2<Ref<A>, Ref<B>>`
+today (`CourseContent.parent`, with `on_delete = "reject"`, and an edge's
+`assignee`). Under L the model cannot depend on SurrealDB, so it gets an
+enum of its own, such as `enum Parent { Course(Ref<Course>),
+Source(Ref<Source>) }`. How such an enum is stored is box 5's.
+
+**Settled with the tests (Todd, 2026-12-06).** `.build()` returns a
+`Table<M>`, whose `name()` is all the tests read. The default table name is
+surreal-table's rule, heck's snake_case, so `HTMLPage` is `html_page`.
+Every `with_*` may be written once per field, `with_assert` included: one
+expression is plenty, and several conditions are joined with `AND`.
+`with_flexible` needs `with_type(field, "object")`, checked at `.build()`
+so the two may come in either order. `OnDelete::Then` holds a `String`,
+for now.
 
 ## How the decisions were reached
 

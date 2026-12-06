@@ -53,7 +53,10 @@ the order.
   and no CI job in either repo until the pin moves past it. Until box 4
   uses them, cargo warns that `cet` and `surrealdb-types` are unused.
 
-- [ ] **4.** **The declaration builder,** per decisions A and B. A value of
+- [ ] **4.** **The declaration builder,** per decisions A and B, and its
+  API per N to S (agreed 2026-12-06). Tests written by Claude, ahead of the
+  code: `ithell/tests/table_spec.rs` and `table_spec_caller.rs`; until the
+  builder exists they do not compile, so `just ci` is red. A value of
   Ithell's own (a `TableSpec<M>` or whatever Todd names it) built at startup
   for a model `M`: the table's name (the model's name in snake_case unless
   given), schemafull or schemaless, and for each field the storage details
