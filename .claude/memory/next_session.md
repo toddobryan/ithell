@@ -1,9 +1,41 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-06: boxes 1-4 DONE; box 4 TableSpec WRITTEN BY CLAUDE at Todd's request (one-time), 43 tests green, uncommitted; Todd reviews it; NEXT box 5 (model <-> Value walk)"
+description: "HANDOFF. 2026-12-07: boxes 1-4 DONE. Box 5 API DECIDED (T-AA), tests WRITTEN + COMMITTED (storage.rs 42, storage_spec.rs 14); just ci RED until Storage exists; who writes Storage is OPEN"
 metadata:
   type: project
 ---
+
+## ▶ 2026-12-07: box 5 tests COMMITTED; who writes Storage is OPEN
+
+I reported box 5 (tests, the not-yet list, both snags, 11 messages to
+review) and asked A (commit?) and B (Todd writes Storage, or I?). Todd,
+leaving for school: "write the necessary memory and commit and push" —
+that answers A only. Committed and pushed. `just ci` is RED (unresolved
+`ithell::Storage`/`StorageSpec`), expected, as with box 4's tests.
+
+NEXT: ask B again (Todd writes Storage, or delegates). He has not reviewed
+the 11 messages yet; changes to them are his call. Do NOT write Storage
+until he says so ([[feedback-todd-owns-the-runtime]]).
+
+## 2026-12-06 (later): box 5 decided, tests written
+
+Todd answered my box 5 proposal; ITHELL_DECISIONS T-AA. StorageSpec ->
+.build() -> Storage { to_value, from_value } for any T: Facet;
+with_table, with_conversion::<T>(fn(&T)->Value, fn(Value)->Result<T,String>);
+box 7 adds Storage::registered() from inventory (table! submits a fn
+pointer; conversion! macro_rules). Checks at .build() (panic). Converts
+what surreal-table/SurrealValue handled (Todd's rule), oracle measured on
+4.0.2; unit-only enum = name (finding 4). Password never stored (Todd's
+later idea: auto-hash type). chrono plain dep + facet chrono (Todd: no
+feature). Strict reading, errors with paths. The SurrealValue impls NOT
+yet converted are listed after AA (Todd asked for that note).
+
+Snags found writing tests (told Todd): facet 0.46.5 has no Facet for
+VecDeque/LinkedList/BinaryHeap (moved to the not-yet list); the
+SurrealValue derive breaks on a field named `map`. Models + matcher idioms
+checked in a scratch crate (no ithell code). NEXT: commit when told; Todd
+(or I, if he delegates again) writes Storage.
+
 
 ## ▶ 2026-12-06: cet done, ithell committed, box 3 DONE
 

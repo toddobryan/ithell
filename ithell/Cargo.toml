@@ -18,8 +18,13 @@ workspace = true
 cet = { workspace = true }
 # The model's shape, and the walk between a model and a `Value` in each
 # direction (`Peek` to read, `Partial` to build).
-facet = { workspace = true }
+# With `chrono`: the walk knows chrono's datetimes, as SurrealDB does, which
+# has no feature to turn its `datetime` and `date` off (decision X).
+facet = { workspace = true, features = ["chrono"] }
 facet-reflect = { workspace = true }
+# chrono's types, to tell their shapes apart. Already in the build through
+# surrealdb-types, for its `Datetime`.
+chrono = { workspace = true }
 # A table's default name: the model's name in snake_case (decision N).
 heck = { workspace = true }
 # SurrealDB's `Value`, which the walk writes and reads, and `RecordId`.

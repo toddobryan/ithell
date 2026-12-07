@@ -1,8 +1,8 @@
 # ITHELL_DECISIONS: SurrealDB storage for plain facet models
 
-**Status: DECIDED, 2026-12-05, and N to S 2026-12-06.** What Ithell is,
+**Status: DECIDED, 2026-12-05; N to S and T to AA 2026-12-06.** What Ithell is,
 what it replaces, what the probes found, and decisions A to M, all taken
-by Todd the day the repo was made; N to S are box 4's API. The work they lead to is `ITHELL_PLAN.md`. This file was
+by Todd the day the repo was made; N to S are box 4's API, T to AA box 5's. The work they lead to is `ITHELL_PLAN.md`. This file was
 `ITHELL_PLAN.md` until then; its first three boxes, which got to these
 decisions, are recorded at the end.
 
@@ -477,6 +477,147 @@ expression is plenty, and several conditions are joined with `AND`.
 `with_flexible` needs `with_type(field, "object")`, checked at `.build()`
 so the two may come in either order. `OnDelete::Then` holds a `String`,
 for now.
+
+## Box 5: the conversion between a model and a `Value`
+
+Proposed by Claude and DECIDED by Todd, 2026-12-06. Measured first: what
+surreal-table's oracle (the `SurrealValue` derive of surrealdb-types
+4.0.2) writes for each kind of type, and every type apcsp's models hold.
+The tests are `ithell/tests/storage.rs` and `ithell/tests/storage_spec.rs`.
+
+**T. `StorageSpec` → `.build()` → `Storage`. DECIDED.** The conversion
+needs every table (a `Ref<Question>` becomes `question:abc` only through
+`Question`'s declaration) and every registered conversion, so it is a
+method of one value holding both, made as `TableSpec` is:
+
+```rust
+let storage = StorageSpec::new()
+    .with_table(question())
+    .with_table(source())
+    .with_conversion::<Language>(language_to_value, language_from_value)
+    .build();
+let value: Value = storage.to_value(&question)?;   // Result<Value, WriteError>
+let back: Question = storage.from_value(value)?;   // Result<Question, ReadError>
+```
+
+A conversion is two function pointers, `fn(&T) -> Value` and
+`fn(Value) -> Result<T, String>`, so that box 7 can register one at
+compile time. `to_value` and `from_value` take any `T: Facet`, not only a
+table's model, since box 9 binds plain values through them.
+
+Box 7 adds `Storage::registered()`, built from the `inventory`, as
+surreal-table's `registered_tables()` is: `table!` submits a function
+pointer that builds its `Table`, and a `conversion!` (a `macro_rules!`,
+no proc macro) submits a conversion. Only something made at compile time
+can go in the inventory, so a `TableSpec` built at run time cannot
+register itself; that is what `StorageSpec` is for. `registered()` runs
+the same checks as `.build()`.
+
+**U. The checks are at `.build()`, which panics at startup. DECIDED**
+(resolving D's "startup panic or first save"). `.build()` walks every
+table's model, nested types included, and refuses, with the path and the
+fix: a type the walk cannot convert and no conversion covers; a
+`cet::Password` (W); a `Ref<T>` whose `T` has no table; a map whose keys
+are not `String`; an enum of `Ref`s with two variants to the same table,
+which a record could not tell apart; two tables with one name, or one
+model; and a conversion registered twice. Conversions and tables may come
+in any order, which is why it waits for `.build()`. A type that is no
+table's model, given straight to `to_value` or `from_value`, is checked
+there and gives a `WriteError` or `ReadError`.
+
+**V. What it converts: what surreal-table handled. DECIDED** (Todd: if
+surreal-table handled it, so does Ithell; if not, it waits). surreal-table
+converted nothing itself, since every field had to be a `SurrealValue`, so
+this is what that trait and its derive handle, as the oracle writes it:
+
+| Rust | `Value` |
+|---|---|
+| `bool` | `Bool` |
+| `i8` to `i64`, `isize`, `u8` to `u32` | `Number::Int` |
+| `u64`, `usize` | `Int` while it fits an `i64`, `Decimal` above |
+| `f32`, `f64` | `Number::Float` |
+| `String` | `String` |
+| `Option<T>` | `None` (the key is still written), or the `T`; `Null` reads as `None` |
+| `Vec`, `[T; N]`, `BTreeSet`, `HashSet` | `Array` (not SurrealDB's `Set`) |
+| `BTreeMap` / `HashMap<String, T>` | `Object` |
+| `Box`, `Arc`, `Rc`, `Cow` | what they hold |
+| a struct with named fields | `Object`, by facet names |
+| a one-field tuple struct (`Markdown(String)`) | what it holds |
+| a tuple, a tuple struct of two or more | `Array` |
+| `chrono::DateTime<Utc>`, `NaiveDate`, `NaiveTime`, `NaiveDateTime` | `Datetime`, `Date`, `Time`, `Timestamp` |
+| `cet::Email` | `String` |
+| `cet::Ref<T>` | `RecordId`, `T`'s table and the key |
+| an enum of `Ref`s (S) | the bare `RecordId`, read back by its table |
+| an enum, no attribute | `{ Unit: {} }`, `{ New: v }`, `{ Tup: [..] }`, `{ Named: {..} }` |
+| `tag` and `content` | `{ t: "Unit", c: {} }`, `{ t: "New", c: v }` |
+| `untagged` | `"Unit"` (its name), `v`, `{..}`; read back by trying each variant in order |
+| `tag` alone | `{ type: "Unit" }`, `{ type: "Named", ..fields }` |
+| a registered type (`Language`) | its conversion |
+
+Variant and field names are facet's, after `rename` and `rename_all`. One
+difference from the oracle, on purpose (finding 4): an enum whose variants
+are all unit variants, with no attribute, is written as the variant's name,
+as serde writes it; apcsp gets the same from `#[surreal(untagged)]` today.
+
+A table model's own id with an empty key is left out of the object, so
+the database makes one (B); an empty key in any other `Ref` is a
+`WriteError`. `computed` fields are written like any other; leaving them
+out of a create is box 9's (H).
+
+**W. A model holding a `cet::Password` cannot be stored. DECIDED.** A
+plaintext password is never written to the database; a hash is, in a
+`String` field, and better in a table apart from personal data, linked to
+the user (as apcsp's `credentials` table is). Later, perhaps (Todd's
+idea): a password type that is hashed when written and whose hash is never
+read back except to check a password against it.
+
+**X. `chrono` is a plain dependency, with facet's `chrono` feature. DECIDED**
+(Todd: SurrealDB has no feature to turn off `Date` and `Datetime`, so
+neither does Ithell). `chrono` was already in the build through
+surrealdb-types.
+
+**Y. Reading is strict. DECIDED.** A missing key is a `ReadError` unless
+the field is an `Option`, which reads as `None`. A key the type does not
+have is a `ReadError`, except at the top level of a schemaless table,
+which may hold fields its model does not.
+
+**Z. Errors carry a path. DECIDED.** `ReadError` and `WriteError` say where,
+from the type down: `` `Question.data.answer_choices[2].text`: expected a
+string, found a number ``. A panic at `.build()` uses `[]` for any item,
+since it names a type, not a value.
+
+**AA. The oracle check. DECIDED** (decision K). A test model that can
+derive both `Facet` and `SurrealValue` is converted both ways, and the two
+`Value`s must be equal; a difference is one a test states on purpose.
+Models holding a `Ref` or an `Email`, which are not `SurrealValue`s, are
+checked against a `Value` written out by hand.
+
+### What `SurrealValue` handles that Ithell does not, yet
+
+Every `SurrealValue` impl in surrealdb-types 4.0.2, checked 2026-12-06,
+against V. The rest of that list is converted. Waiting until a model
+needs one:
+
+1. `std::time::Duration` (SurrealDB `duration`).
+2. `uuid::Uuid` (`uuid`).
+3. `bytes::Bytes` (`bytes`). A `Vec<u8>` is an array of numbers, as it is
+   for the oracle.
+4. `half::f16`.
+5. `serde_json::Value`.
+6. `geo_types`' points, lines and polygons (`geometry`).
+7. `std::net::IpAddr`, `Ipv4Addr` and `Ipv6Addr`.
+8. `http::HeaderMap` and `http::StatusCode`.
+9. `VecDeque`, `LinkedList` and `BinaryHeap`: facet 0.46.5 has no `Facet`
+   impl for them, so no model can hold one (found writing the tests).
+10. The derive's `flatten`, `default` and per-variant `value` attributes.
+   `value` was apcsp's way to write `Magnet` as a string, which finding 4
+   makes unneeded.
+
+Not waiting, never converted: `SerdeWrapper<T>`, the serde route J's
+finding 5 rules out; and SurrealDB's own types (`Value`, `RecordId`,
+`Datetime`, `Either2` and the rest), which a model cannot hold under L.
+`i128` and `u128` are not `SurrealValue`s, so surreal-table did not handle
+them either.
 
 ## How the decisions were reached
 

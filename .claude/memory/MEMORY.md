@@ -1,9 +1,9 @@
-> Memory for the `ithell` repo, created 2026-12-05. The how-Todd-works notes were copied from cet's memory (which copied them from formoxus's); formoxus's `.claude/memory/` (in `../formoxus`) holds wider design reasoning some of these link to.
+Memory for the `ithell` repo, created 2026-12-05. The how-Todd-works notes were copied from cet's memory (which copied them from formoxus's); formoxus's `.claude/memory/` (in `../formoxus`) holds wider design reasoning some of these link to.
 
 **Index rule: one line per entry, under ~200 chars. Detail goes in the topic file, never here.**
 
 ## Start here / how Todd works
-- [**START HERE: next session**](next_session.md) — 2026-12-06: boxes 1-4 done (I wrote TableSpec at Todd's request); NEXT box 5, the model <-> Value walk
+- [**START HERE: next session**](next_session.md) — 2026-12-07: box 5 decided (T-AA), tests committed, ci red until Storage; ask who writes Storage
 - [SurrealDB 4.0.2: DONE](surrealdb_4_upgrade.md) — ithell committed 39eca77, apcsp 2026-12-05; findings unchanged; apcsp leftovers (session-store patch) in apcsp memory
 - [User role](user_role.md) — Todd writes core library code; I write tests, plans, memory, investigate; he edits the same files concurrently — re-read first
 - [Todd owns the runtime](feedback_todd_owns_the_runtime.md) — plans give what, why, traps; no finished code unless he asks; tests ahead: NO implementation; docs + dev-facing messages are MINE
