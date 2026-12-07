@@ -443,8 +443,9 @@ A typed path like formoxus's `path!` was more than one level of fields
 needs.
 
 **P. Mistakes panic, and `.build()` finishes. DECIDED.** A declaration runs
-once, at startup, so a `Result` would only be unwrapped. `new()` checks the
-id (`id: Ref<M>`, never an `Option`); each `with_*` checks what it can see
+once, at startup, so a `Result` would only be unwrapped. `new()` checks
+that `M` is a struct with named fields and has `id: Ref<M>`, never an
+`Option`; each `with_*` checks what it can see
 alone; and `.build()` checks what needs the whole declaration, such as a
 `computed` field with no expression. `table!` calls `.build()` itself. It
 returns a `Table<M>`, a different type from `TableSpec<M>`, so an unfinished

@@ -25,7 +25,7 @@ A-F of my proposal: `TableSpec<M>`, `&str` facet names, panics +
 schemafull default, every Ref a REFERENCE, on_delete on Ref/Option/Vec/
 set/all-Ref enum. Todd mid-turn: `table!` is THE normal way (as `form!`),
 compile errors there; the builder's runtime panics are the backstop.
-Tests: `ithell/tests/table_spec.rs` (41) + `table_spec_caller.rs` (panic
+Tests: `ithell/tests/table_spec.rs` (43; +2 for a model that is not a struct, and heck added, 2026-12-06) + `table_spec_caller.rs` (panic
 location; own binary since it swaps the panic hook). Models checked in a
 scratch crate (no ithell code); facet's shape Display gives
 `Option<Ref<X>>` etc. as the messages assume. The only accessor tests use

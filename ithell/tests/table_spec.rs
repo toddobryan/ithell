@@ -152,6 +152,17 @@ struct OptionalId {
     id: Option<Ref<OptionalId>>,
 }
 
+/// Not a struct with named fields, so nothing can be named in it.
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[repr(u8)]
+enum Kind {
+    Topic,
+    Unit,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Pair(Ref<Pair>, String);
+
 // ----- What builds -------------------------------------------------------
 
 #[gtest]
@@ -222,7 +233,24 @@ fn on_delete_takes_a_ref_and_what_holds_only_refs() {
     expect_that!(table.name(), eq("links"));
 }
 
-// ----- The id (`new`) --------------------------------------------------------
+// ----- The model and its id (`new`) ------------------------------------------
+
+#[test]
+#[should_panic(
+    expected = "`TableSpec<Kind>`: a table's model must be a struct with named fields, and `Kind` is an enum"
+)]
+fn an_enum_is_refused_as_a_model() {
+    let _ = TableSpec::<Kind>::new();
+}
+
+/// Its fields are named `0` and `1`, which no column should be.
+#[test]
+#[should_panic(
+    expected = "`TableSpec<Pair>`: a table's model must be a struct with named fields, and `Pair` is a tuple struct"
+)]
+fn a_tuple_struct_is_refused_as_a_model() {
+    let _ = TableSpec::<Pair>::new();
+}
 
 #[test]
 #[should_panic(

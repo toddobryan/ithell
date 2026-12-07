@@ -65,6 +65,10 @@ trybuild = { version = "1.0.116" }
 # `regex`, which nothing here needs.
 facet = { version = "0.46.5" }
 facet-reflect = { version = "0.46.5", default-features = false, features = ["std"] }
+# A table's default name, by the rule surreal-table-macros applies (its own
+# `heck = "0.5.0"`), so decision K's comparison holds: `HTMLPage` is
+# `html_page`.
+heck = { version = "0.5.0" }
 surreal-table-macros = { path = "reference/surreal-table-macros" }
 # Its own repo (github.com/toddobryan/cet), checked out beside this one, as
 # formoxus and apcsp do. A path dependency until both are published, so a

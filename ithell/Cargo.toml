@@ -20,6 +20,8 @@ cet = { workspace = true }
 # direction (`Peek` to read, `Partial` to build).
 facet = { workspace = true }
 facet-reflect = { workspace = true }
+# A table's default name: the model's name in snake_case (decision N).
+heck = { workspace = true }
 # SurrealDB's `Value`, which the walk writes and reads, and `RecordId`.
 surrealdb-types = { workspace = true }
 
