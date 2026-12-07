@@ -1,0 +1,472 @@
+//! The declaration builder: what only the database needs to know about a
+//! model's table (`ITHELL_PLAN.md` box 4, decisions N to S).
+
+use std::fmt;
+use std::marker::PhantomData;
+
+use cet::Descriptor;
+use facet::{Def, Facet, Field, Shape, StructKind, StructType, Type, UserType};
+use heck::ToSnakeCase;
+
+/// A table for the model `M`, being declared.
+///
+/// The usual way to declare one is `table!`, which checks the same things at
+/// compile time. Called directly, each mistake panics instead, at the line
+/// that made it:
+///
+/// ```
+/// use cet::Ref;
+/// use facet::Facet;
+/// use ithell::{OnDelete, TableSpec};
+///
+/// #[derive(Facet)]
+/// struct Source {
+///     id: Ref<Source>,
+///     name: String,
+/// }
+///
+/// #[derive(Facet)]
+/// struct Question {
+///     id: Ref<Question>,
+///     source: Ref<Source>,
+///     #[facet(cet::min = 1)]
+///     number: u32,
+/// }
+///
+/// let table = TableSpec::<Question>::new()
+///     .with_on_delete("source", OnDelete::Reject)
+///     .with_index("number")
+///     .build();
+/// assert_eq!(table.name(), "question");
+/// ```
+///
+/// A field is named by its facet name, which is the column's: a field
+/// written `r#in` is `"in"`, and a renamed field goes by its rename. Only a
+/// field of `M` itself can be named, and each setting can be given once per
+/// field.
+#[derive(Debug)]
+pub struct TableSpec<M> {
+    name: Option<String>,
+    schemafull: bool,
+    /// One per field of `M`, in the struct's order, the id included.
+    fields: Vec<FieldSpec>,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M: Facet<'static>> TableSpec<M> {
+    /// A table for `M`, schemafull, named for `M` in `snake_case`.
+    ///
+    /// # Panics
+    ///
+    /// If `M` is not a struct with named fields, if it has no `id: Ref<M>`
+    /// (an `Option` of one is refused too: a saved record always has its id),
+    /// or if a field's `cet` keys cannot all hold.
+    #[track_caller]
+    pub fn new() -> Self {
+        let model = M::SHAPE;
+        let Type::User(UserType::Struct(StructType {
+            kind: StructKind::Struct,
+            fields,
+            ..
+        })) = model.ty
+        else {
+            panic!(
+                "`TableSpec<{model}>`: a table's model must be a struct with named fields, \
+                 and `{model}` is {}",
+                what_it_is(model)
+            );
+        };
+        let Some(id) = fields.iter().find(|field| field.effective_name() == "id") else {
+            panic!(
+                "`TableSpec<{model}>`: a table's model needs `id: Ref<{model}>`, \
+                 and `{model}` has no field `id`"
+            );
+        };
+        assert!(
+            ref_target(id.shape()).is_some_and(|target| target.id == model.id),
+            "`TableSpec<{model}>`: a table's model needs `id: Ref<{model}>`, \
+                 and `{model}`'s `id` has type `{}`",
+            id.shape()
+        );
+        let mut specs = Vec::with_capacity(fields.len());
+        for field in fields {
+            specs.push(FieldSpec::new(model, field));
+        }
+        Self {
+            name: None,
+            schemafull: true,
+            fields: specs,
+            _model: PhantomData,
+        }
+    }
+
+    /// Name the table, instead of `M`'s name in `snake_case`.
+    #[track_caller]
+    pub fn with_name(mut self, name: &str) -> Self {
+        if self.name.is_some() {
+            Call::new("with_name", name, false).twice();
+        }
+        self.name = Some(name.to_string());
+        self
+    }
+
+    /// Let the table hold fields `M` does not have.
+    #[track_caller]
+    pub fn schemaless(mut self) -> Self {
+        assert!(self.schemafull, "`schemaless()` is written twice");
+        self.schemafull = false;
+        self
+    }
+
+    /// Store `field` as the SurrealQL type `surreal_type`, instead of the one
+    /// its Rust type gives it.
+    #[track_caller]
+    pub fn with_type(mut self, field: &str, surreal_type: &str) -> Self {
+        let call = Call::new("with_type", field, true);
+        let spec = self.field(&call);
+        if spec.surreal_type.is_some() {
+            call.twice();
+        }
+        spec.surreal_type = Some(surreal_type.to_string());
+        self
+    }
+
+    /// Let `field`, an object, hold keys its type does not declare. Its
+    /// type must be declared `object` with [`with_type`](Self::with_type).
+    #[track_caller]
+    pub fn with_flexible(mut self, field: &str) -> Self {
+        let call = Call::new("with_flexible", field, false);
+        let spec = self.field(&call);
+        if spec.flexible {
+            call.twice();
+        }
+        spec.flexible = true;
+        self
+    }
+
+    /// How the database computes `field`, which the model marks
+    /// `cet::computed`, as a SurrealQL expression: `time::now()`, say.
+    #[track_caller]
+    pub fn with_computed(mut self, field: &str, expression: &str) -> Self {
+        let call = Call::new("with_computed", field, true);
+        let model = M::SHAPE;
+        let spec = self.field(&call);
+        assert!(
+            spec.descriptor.computed,
+            "{call}: `{model}`'s `{field}` is not `cet::computed`. A field the database \
+                 sets must say so on the model: add `#[facet(cet::computed)]` to it"
+        );
+        if spec.computed.is_some() {
+            call.twice();
+        }
+        spec.computed = Some(expression.to_string());
+        self
+    }
+
+    /// A SurrealQL condition `field` must meet, beside those its `cet` keys
+    /// give it: for a rule across fields, such as one date after another.
+    /// One per field; join several with `AND`.
+    #[track_caller]
+    pub fn with_assert(mut self, field: &str, condition: &str) -> Self {
+        let call = Call::new("with_assert", field, true);
+        let spec = self.field(&call);
+        if spec.assert.is_some() {
+            call.twice();
+        }
+        spec.assert = Some(condition.to_string());
+        self
+    }
+
+    /// Index `field`. A `cet::unique` field is indexed already.
+    #[track_caller]
+    pub fn with_index(mut self, field: &str) -> Self {
+        let call = Call::new("with_index", field, false);
+        let model = M::SHAPE;
+        let spec = self.field(&call);
+        assert!(
+            !spec.descriptor.unique,
+            "{call}: `{model}`'s `{field}` is `cet::unique`, which indexes it already"
+        );
+        if spec.index {
+            call.twice();
+        }
+        spec.index = true;
+        self
+    }
+
+    /// What happens to this record when the one `field` refers to is
+    /// deleted. Without it, SurrealDB's default, `IGNORE`.
+    ///
+    /// `field` is a `Ref`, an `Option`, `Vec` or set of one, or an enum whose
+    /// every variant holds only a `Ref`.
+    #[track_caller]
+    pub fn with_on_delete(mut self, field: &str, on_delete: OnDelete) -> Self {
+        let call = Call::new("with_on_delete", field, true);
+        let model = M::SHAPE;
+        let spec = self.field(&call);
+        let shape = spec.field.shape();
+        if let Err(why) = holds_only_refs(shape) {
+            panic!(
+                "{call}: `{model}`'s `{field}` has type `{shape}`{why}, but `on_delete` applies \
+                 only to a `Ref`, an `Option`, `Vec` or set of one, or an enum whose every \
+                 variant holds only a `Ref`"
+            );
+        }
+        if spec.on_delete.is_some() {
+            call.twice();
+        }
+        spec.on_delete = Some(on_delete);
+        self
+    }
+
+    /// The finished table, once what needs the whole declaration is checked.
+    ///
+    /// # Panics
+    ///
+    /// If a `cet::computed` field has no [`with_computed`](Self::with_computed),
+    /// or a [`with_flexible`](Self::with_flexible) field's type is not declared
+    /// `object`.
+    #[track_caller]
+    pub fn build(self) -> Table<M> {
+        let model = M::SHAPE;
+        for spec in &self.fields {
+            let name = spec.field.effective_name();
+            assert!(
+                !spec.descriptor.computed || spec.computed.is_some(),
+                "`TableSpec<{model}>`: `{name}` is `cet::computed`, so the database sets \
+                     it, but no expression says how; add `with_computed(\"{name}\", …)`"
+            );
+            assert!(
+                !spec.flexible || spec.surreal_type.as_deref() == Some("object"),
+                "`TableSpec<{model}>`: `with_flexible(\"{name}\")` needs \
+                     `with_type(\"{name}\", \"object\")`, since only an object can be flexible"
+            );
+        }
+        Table {
+            name: self
+                .name
+                .unwrap_or_else(|| model.type_identifier.to_snake_case()),
+            schemafull: self.schemafull,
+            fields: self.fields,
+            _model: PhantomData,
+        }
+    }
+
+    /// The field `call` names, for a `with_*` to set.
+    ///
+    /// # Panics
+    ///
+    /// If the name has a dot in it, names no field of `M`, or names the id.
+    #[track_caller]
+    fn field(&mut self, call: &Call<'_>) -> &mut FieldSpec {
+        let model = M::SHAPE;
+        let name = call.arg;
+        assert!(
+            !name.contains('.'),
+            "{call}: only a field of `{model}` itself can be named, not one inside it"
+        );
+        let Some(index) = self
+            .fields
+            .iter()
+            .position(|spec| spec.field.effective_name() == name)
+        else {
+            panic!(
+                "{call}: `{model}` has no field `{name}`; its fields are {}",
+                self.field_names()
+            );
+        };
+        assert!(
+            name != "id",
+            "{call}: `id` is `{model}`'s record id, and nothing is declared on it"
+        );
+        &mut self.fields[index]
+    }
+
+    /// Every field's name, in backticks, as a list in a sentence.
+    fn field_names(&self) -> String {
+        let names: Vec<String> = self
+            .fields
+            .iter()
+            .map(|spec| format!("`{}`", spec.field.effective_name()))
+            .collect();
+        match names.split_last() {
+            Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+            _ => names.concat(),
+        }
+    }
+}
+
+impl<M: Facet<'static>> Default for TableSpec<M> {
+    /// [`TableSpec::new`].
+    #[track_caller]
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// What a declaration says about one field.
+#[derive(Debug)]
+pub(crate) struct FieldSpec {
+    field: &'static Field,
+    /// What the model says about it, read once from its `cet` keys.
+    descriptor: Descriptor,
+    surreal_type: Option<String>,
+    flexible: bool,
+    computed: Option<String>,
+    assert: Option<String>,
+    index: bool,
+    on_delete: Option<OnDelete>,
+}
+
+impl FieldSpec {
+    /// `field` of `model`, with nothing declared on it yet.
+    ///
+    /// # Panics
+    ///
+    /// If its `cet` keys cannot all hold, with `cet`'s reason.
+    #[track_caller]
+    fn new(model: &Shape, field: &'static Field) -> Self {
+        let descriptor = match Descriptor::of(field) {
+            Ok(descriptor) => descriptor,
+            Err(error) => panic!("`TableSpec<{model}>`: {error}"),
+        };
+        Self {
+            field,
+            descriptor,
+            surreal_type: None,
+            flexible: false,
+            computed: None,
+            assert: None,
+            index: false,
+            on_delete: None,
+        }
+    }
+}
+
+/// A finished table for the model `M`, from [`TableSpec::build`].
+#[derive(Debug)]
+pub struct Table<M> {
+    name: String,
+    #[expect(dead_code, reason = "read by the schema, `ITHELL_PLAN.md` box 6")]
+    schemafull: bool,
+    #[expect(dead_code, reason = "read by the schema, `ITHELL_PLAN.md` box 6")]
+    fields: Vec<FieldSpec>,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M> Table<M> {
+    /// The table's name in SurrealDB.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+/// What happens to a record when one it refers to is deleted: SurrealDB's
+/// `ON DELETE` clause.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OnDelete {
+    /// The delete fails while this record refers to it.
+    Reject,
+    /// This record is deleted too.
+    Cascade,
+    /// Nothing happens, and the reference is left pointing at nothing.
+    Ignore,
+    /// The reference is removed.
+    Unset,
+    /// A SurrealQL expression runs instead.
+    Then(String),
+}
+
+/// A `with_*` call as the dev wrote it, which starts each of its messages:
+/// `` `with_type("data", …)` ``, `` `with_index("name")` ``.
+struct Call<'a> {
+    method: &'static str,
+    /// The first argument: the field, or for `with_name` the table's name.
+    arg: &'a str,
+    /// Whether the call takes more than its first argument, shown as `…`.
+    more: bool,
+}
+
+impl<'a> Call<'a> {
+    fn new(method: &'static str, arg: &'a str, more: bool) -> Self {
+        Self { method, arg, more }
+    }
+
+    /// The panic for a setting given a second time.
+    #[track_caller]
+    fn twice(&self) -> ! {
+        panic!("{self} is written twice")
+    }
+}
+
+impl fmt::Display for Call<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let more = if self.more { ", …" } else { "" };
+        write!(f, "`{}(\"{}\"{more})`", self.method, self.arg)
+    }
+}
+
+/// The `T` of a `cet::Ref<T>`, or `None` if `shape` is not a `Ref`.
+///
+/// A `Ref` is known by its declaration (`decl_id`, the same for every `T`
+/// within a build), not by its name: any crate can have a type called `Ref`.
+fn ref_target(shape: &Shape) -> Option<&'static Shape> {
+    (shape.decl_id == <cet::Ref<()>>::SHAPE.decl_id).then(|| shape.type_params[0].shape)
+}
+
+/// Whether `shape` holds `Ref`s and nothing else, as `on_delete` needs:
+/// a `Ref`, an `Option`, list or set of one, or an enum whose every variant
+/// holds exactly one. If not, the part of the message saying why, which is
+/// empty when the type alone says it.
+fn holds_only_refs(shape: &Shape) -> Result<(), String> {
+    if ref_target(shape).is_some() {
+        return Ok(());
+    }
+    let item = match shape.def {
+        Def::Option(def) => Some(def.t),
+        Def::List(def) => Some(def.t()),
+        Def::Set(def) => Some(def.t),
+        _ => None,
+    };
+    if let Some(item) = item {
+        return if ref_target(item).is_some() {
+            Ok(())
+        } else {
+            Err(String::new())
+        };
+    }
+    let Type::User(UserType::Enum(enum_type)) = shape.ty else {
+        return Err(String::new());
+    };
+    for variant in enum_type.variants {
+        let name = variant.name;
+        match variant.data.fields {
+            [only] if ref_target(only.shape()).is_some() => {}
+            [] => return Err(format!(", whose variant `{name}` holds nothing")),
+            [only] => {
+                return Err(format!(
+                    ", whose variant `{name}` holds a `{}`",
+                    only.shape()
+                ));
+            }
+            _ => return Err(format!(", whose variant `{name}` holds more than a `Ref`")),
+        }
+    }
+    Ok(())
+}
+
+/// How a shape that is not a struct with named fields is described, after
+/// "is": "an enum", "a tuple struct".
+fn what_it_is(shape: &Shape) -> &'static str {
+    match shape.ty {
+        Type::User(UserType::Struct(StructType { kind, .. })) => match kind {
+            StructKind::TupleStruct => "a tuple struct",
+            StructKind::Unit => "a unit struct",
+            StructKind::Tuple => "a tuple",
+            StructKind::Struct => "a struct",
+        },
+        Type::User(UserType::Enum(_)) => "an enum",
+        Type::User(UserType::Union(_)) => "a union",
+        _ => "not a struct",
+    }
+}

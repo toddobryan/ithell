@@ -1,6 +1,6 @@
 # ITHELL_PLAN: building Ithell, and moving apcsp onto it
 
-**Status: 2026-12-06, boxes 1 to 3 done; box 4 next.** Every decision this plan builds on is
+**Status: 2026-12-06, boxes 1 to 4 done; box 5 next.** Every decision this plan builds on is
 in `ITHELL_DECISIONS.md`, by its letter (A to M) and its probe findings
 (box 2's 1 to 5, J's 5 and 6). This plan is the work: the boxes in order,
 each one small enough to finish and merge on its own.
@@ -53,10 +53,12 @@ the order.
   and no CI job in either repo until the pin moves past it. Until box 4
   uses them, cargo warns that `cet` and `surrealdb-types` are unused.
 
-- [ ] **4.** **The declaration builder,** per decisions A and B, and its
+- [x] **4.** **The declaration builder,** per decisions A and B, and its
   API per N to S (agreed 2026-12-06). Tests written by Claude, ahead of the
   code: `ithell/tests/table_spec.rs` and `table_spec_caller.rs`; until the
-  builder exists they do not compile, so `just ci` is red. A value of
+  builder exists they do not compile, so `just ci` is red. DONE 2026-12-06:
+  Todd asked Claude to write `TableSpec` ("I'd like to see an example"), in
+  `ithell/src/table_spec.rs`; all 44 tests pass, `just ci` green. A value of
   Ithell's own (a `TableSpec<M>` or whatever Todd names it) built at startup
   for a model `M`: the table's name (the model's name in snake_case unless
   given), schemafull or schemaless, and for each field the storage details

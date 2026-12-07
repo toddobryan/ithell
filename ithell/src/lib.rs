@@ -7,6 +7,11 @@
 //! happens to a reference when its target is deleted) is declared here,
 //! beside the model, never on it.
 //!
-//! Nothing is built yet. At the repo root, `ITHELL_DECISIONS.md` has the
+//! A table is declared with [`TableSpec`], which gives a [`Table`]. That is
+//! all that is built so far: at the repo root, `ITHELL_DECISIONS.md` has the
 //! design and `ITHELL_PLAN.md` the work. It replaces apcsp-dioxus's
 //! `surreal-table`, whose code is in `reference/` until then.
+
+mod table_spec;
+
+pub use table_spec::{OnDelete, Table, TableSpec};

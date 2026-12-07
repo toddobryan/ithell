@@ -1,5 +1,5 @@
-//! `TableSpec`, the declaration builder (ITHELL_PLAN box 4, decisions N to S
-//! in ITHELL_DECISIONS.md): what it accepts, and every mistake it refuses,
+//! `TableSpec`, the declaration builder (`ITHELL_PLAN.md` box 4, decisions N to S
+//! in `ITHELL_DECISIONS.md`): what it accepts, and every mistake it refuses,
 //! with the message a dev reads.
 //!
 //! Written ahead of the builder, so these say what a dev should see. A
@@ -534,7 +534,14 @@ fn with_on_delete_twice_is_refused() {
 }
 
 #[test]
-#[should_panic(expected = "`with_name(…)` is written twice")]
+/// The message shows the second call, the one refused.
+#[should_panic(expected = "`with_name(\"b\")` is written twice")]
 fn with_name_twice_is_refused() {
     let _ = question().with_name("a").with_name("b");
+}
+
+#[test]
+#[should_panic(expected = "`schemaless()` is written twice")]
+fn schemaless_twice_is_refused() {
+    let _ = question().schemaless().schemaless();
 }

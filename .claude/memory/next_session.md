@@ -1,6 +1,6 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-06: boxes 1-3 DONE + pushed; box 4 API DECIDED (ITHELL_DECISIONS N-S), tests written (table_spec.rs, table_spec_caller.rs), UNCOMMITTED; just ci red until Todd writes TableSpec"
+description: "HANDOFF. 2026-12-06: boxes 1-4 DONE; box 4 TableSpec WRITTEN BY CLAUDE at Todd's request (one-time), 43 tests green, uncommitted; Todd reviews it; NEXT box 5 (model <-> Value walk)"
 metadata:
   type: project
 ---
@@ -25,11 +25,19 @@ A-F of my proposal: `TableSpec<M>`, `&str` facet names, panics +
 schemafull default, every Ref a REFERENCE, on_delete on Ref/Option/Vec/
 set/all-Ref enum. Todd mid-turn: `table!` is THE normal way (as `form!`),
 compile errors there; the builder's runtime panics are the backstop.
-Tests: `ithell/tests/table_spec.rs` (43; +2 for a model that is not a struct, and heck added, 2026-12-06) + `table_spec_caller.rs` (panic
+Tests: `ithell/tests/table_spec.rs` (42 tests + a helper; +2 for a model that is not a struct, and heck added, 2026-12-06) + `table_spec_caller.rs` (panic
 location; own binary since it swaps the panic hook). Models checked in a
 scratch crate (no ithell code); facet's shape Display gives
 `Option<Ref<X>>` etc. as the messages assume. The only accessor tests use
-is `Table::name()`. NEXT: Todd writes the builder; I review it.
+is `Table::name()`. Todd then asked me to WRITE TableSpec ("Just go ahead and
+write TableSpec for me. I'd like to see an example." One-time delegation,
+not a standing change to [[feedback-todd-owns-the-runtime]]). Done in
+`ithell/src/table_spec.rs` on his skeleton (his FieldSpec holding
+`&'static Field`, kept); 44 tests + doctest pass (with_name now uses Call, schemaless twice refused, per Todd), `just ci` green; COMMITTED; box 4
+ticked. Choices to surface: Descriptor read once per field in new() (a
+cet error panics there); `Call` type for message prefixes; `ref_target`
+by decl_id; `#[expect(dead_code)]` on Table's schemafull/fields until box
+6. NEXT: box 5, the walk; agree its API with Todd first.
 
 **Before that, box 4 was:** Agree the API with Todd first
 (names are his), then I write tests with NO implementation
