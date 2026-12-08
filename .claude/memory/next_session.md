@@ -1,11 +1,45 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-07: cet-storage BUILT in cet and TableSpec switched to it (AI DONE). Box 6 DECIDED (AB-AI). NEXT: with_conversion::<T,R> (AD, box 5 tests change), then box 6 tests"
+description: "HANDOFF. 2026-12-08: with_conversion::<T,R> (AD) and box 6 (Storage::schema) BUILT by Claude and COMMITTED; is_email kept (box 9 must return refused saves as field errors). NEXT: box 7 table!, agree its API first"
 metadata:
   type: project
 ---
 
-## ▶ 2026-12-07 (latest): cet-storage BUILT; ithell switched (AI done)
+## ▶ 2026-12-08: AD and box 6 BUILT and COMMITTED
+
+Todd 2026-12-08: keep SurrealDB's `string::is_email` (the more correct
+rule) as long as a refused save is handled; box 9 now says so. Then
+"commit and push": done.
+
+## 2026-12-07 (night): AD and box 6 BUILT
+
+Todd: "1. Write the tests, but either before or after the implementation.
+2. No need to run the messages by me. 3. Go ahead and do box 6. I'm
+feeling lazy. (d) no R = Value until we need an escape hatch." Read 1 as
+delegating the implementation too (said so in the reply).
+
+1. AD: `with_conversion::<T, R>(fn(&T)->R, fn(R)->Result<T,String>)`;
+   Conversion keeps `stored` (R) and closures take (&Storage, …, &mut
+   Path); check.rs is now a `Check { storage, within }` struct, R checked
+   with a fresh `seen`; messages 31/32 added (STORAGE_DECISIONS
+   catalogue), hint now `with_conversion::<T, …>(…)`.
+2. Box 6: `ithell/src/storage/schema.rs` (`Storage::schema`), Leaf got a
+   `surreal` type, FieldSpec/TableEntry fields pub(crate). Tests:
+   `tests/schema.rs` (52: apcsp tables vs oracle, rules, embedded DB).
+   Dev-deps surrealdb (kv-mem, no default features) + tokio (rt).
+3. Choices to surface: `-- table` header per block; cet min/max replace
+   the int type's bound; FLEXIBLE for any map anywhere; REFERENCE only on
+   record-only types; parentheses rules (found 5).
+4. OPEN for Todd: `string::is_email` refuses some addresses cet takes
+   (`a@b.1`, `.a@b.c`, `a..b@c.d`): kept AE as decided; offered cet
+   publishing its rule as a regex pattern (not-yet item 4).
+
+Docs: ITHELL_DECISIONS AD built + "What building box 6 found" + not-yet
+4-6; ITHELL_PLAN box 6 ticked; CLAUDE.md; lib.rs crate doc. Probe gotchas
+in [[surrealdb-schema-findings]]. NEXT: Todd reviews, commits; box 7
+(`table!`): agree its API first.
+
+## 2026-12-07 (latest): cet-storage BUILT; ithell switched (AI done)
 
 Todd delegated cet's CET_STORAGE boxes 3-9 to Claude. cet: crate
 cet-storage built and pushed (70dd8c8, 36a36d6, e731963). ithell

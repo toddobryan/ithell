@@ -14,11 +14,12 @@ mod kind;
 mod path;
 mod problem;
 mod read;
+mod schema;
 mod write;
 
 use check::check;
 use path::Path;
-use problem::{OrBug, Problem};
+use problem::{OrBug, Problem, What};
 pub use problem::{ReadError, WriteError};
 
 /// Every table, and every conversion for a type the walk cannot convert,
@@ -103,38 +104,84 @@ impl StorageSpec {
         self
     }
 
-    /// Store every `T` by these two functions instead of the walk: `write`
-    /// gives the `Value` stored, and `read` gives the `T` back, or a message
-    /// saying why it cannot, which a [`ReadError`] reports after the path.
+    /// Store every `T` as an `R` instead: `write` gives the `R` stored,
+    /// and `read` gives the `T` back, or a message saying why it cannot,
+    /// which a [`ReadError`] reports after the path.
     ///
-    /// It wins over the walk, so it can store a type the walk would refuse,
-    /// or store one differently from how the walk would.
+    /// `R` is stored as the walk stores it, and its schema type is the one
+    /// `R` has, so no conversion writes SurrealQL or a `Value`; a stored
+    /// value that is not an `R` is refused before `read` sees it. The
+    /// conversion wins over the walk, so it can store a type the walk would
+    /// refuse, or store one differently from how the walk would.
+    ///
+    /// ```
+    /// use facet::Facet;
+    /// use ithell::StorageSpec;
+    /// use surrealdb_types::Value;
+    ///
+    /// #[derive(Facet, Debug, PartialEq)]
+    /// #[repr(u8)]
+    /// enum Language {
+    ///     English,
+    ///     Spanish,
+    /// }
+    ///
+    /// let storage = StorageSpec::new()
+    ///     .with_conversion::<Language, String>(
+    ///         |language| match language {
+    ///             Language::English => "en".to_string(),
+    ///             Language::Spanish => "es".to_string(),
+    ///         },
+    ///         |code| match code.as_str() {
+    ///             "en" => Ok(Language::English),
+    ///             "es" => Ok(Language::Spanish),
+    ///             _ => Err(format!("{code:?} is not a language code")),
+    ///         },
+    ///     )
+    ///     .build();
+    /// let value = storage.to_value(&Language::Spanish)?;
+    /// assert_eq!(value, Value::String("es".to_string()));
+    /// assert_eq!(storage.from_value::<Language>(value)?, Language::Spanish);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     ///
     /// # Panics
     ///
-    /// If `T` already has a conversion.
+    /// If `T` already has a conversion. `R` is checked by
+    /// [`build`](Self::build), which refuses an `R` that is, or holds, a
+    /// type with a conversion: one conversion never leads to another.
     #[must_use]
     #[track_caller]
-    pub fn with_conversion<T: Facet<'static>>(
+    pub fn with_conversion<T: Facet<'static>, R: Facet<'static>>(
         mut self,
-        write: fn(&T) -> Value,
-        read: fn(Value) -> Result<T, String>,
+        write: fn(&T) -> R,
+        read: fn(R) -> Result<T, String>,
     ) -> Self {
         let shape = T::SHAPE;
         assert!(
             !self.conversions.contains_key(&shape.id),
-            "`with_conversion::<{shape}>(…)` is written twice"
+            "`with_conversion::<{shape}, …>(…)` is written twice"
         );
         self.conversions.insert(
             shape.id,
             Conversion {
                 shape,
-                write: Box::new(move |peek| write(peek.get::<T>().expect("the type should match"))),
-                read: Box::new(move |value, partial| {
-                    let t = read(value)?;
-                    Ok(partial
-                        .set(t)
-                        .expect("the conversion's type is the shape being read"))
+                stored: R::SHAPE,
+                write: Box::new(move |storage, peek, path| {
+                    let r = write(peek.get::<T>().or_bug(path)?);
+                    storage.write(Peek::new(&r), path, false)
+                }),
+                read: Box::new(move |storage, value, out, path| {
+                    let r = Partial::alloc_owned::<R>().or_bug(path)?;
+                    let r = storage
+                        .read(R::SHAPE, value, r, path, false)?
+                        .build()
+                        .or_bug(path)?
+                        .materialize::<R>()
+                        .or_bug(path)?;
+                    let t =
+                        read(r).map_err(|message| Problem::new(path, What::Conversion(message)))?;
+                    out.set(t).or_bug(path)
                 }),
             },
         );
@@ -249,22 +296,34 @@ impl Storage {
     }
 }
 
+/// What a conversion's closures are given: the `Storage`, to walk `R`.
+type WriteConversion =
+    dyn for<'m> Fn(&Storage, Peek<'m, 'static>, &mut Path) -> Result<Value, Problem> + Send + Sync;
+type ReadConversion = dyn Fn(
+        &Storage,
+        Value,
+        Partial<'static, false>,
+        &mut Path,
+    ) -> Result<Partial<'static, false>, Problem>
+    + Send
+    + Sync;
+
 /// A type's [`with_conversion`](StorageSpec::with_conversion), wrapped to
 /// take and give what the walks hold.
 pub(crate) struct Conversion {
+    /// `T`, the type converted.
     shape: &'static Shape,
-    write: Box<dyn for<'m> Fn(Peek<'m, 'static>) -> Value + Send + Sync>,
-    read: Box<
-        dyn Fn(Value, Partial<'static, false>) -> Result<Partial<'static, false>, String>
-            + Send
-            + Sync,
-    >,
+    /// `R`, the type stored instead.
+    stored: &'static Shape,
+    write: Box<WriteConversion>,
+    read: Box<ReadConversion>,
 }
 
 impl Debug for Conversion {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Conversion")
             .field("shape", &self.shape)
+            .field("stored", &self.stored)
             .finish_non_exhaustive()
     }
 }

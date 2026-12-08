@@ -30,8 +30,7 @@ impl Storage {
         top: bool,
     ) -> Result<Out, Problem> {
         match classify(self, shape) {
-            Kind::Conversion(conversion) => (conversion.read)(value, out)
-                .map_err(|message| Problem::new(path, What::Conversion(message))),
+            Kind::Conversion(conversion) => (conversion.read)(self, value, out, path),
             Kind::Leaf(leaf) => {
                 if !(leaf.accepts)(&value) {
                     return Err(wrong_kind(leaf.kind, &value, path));

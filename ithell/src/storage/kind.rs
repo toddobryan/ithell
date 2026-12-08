@@ -170,6 +170,8 @@ pub(crate) struct Leaf {
     pub(crate) shape: &'static Shape,
     /// The kind it is read from, as a message names it: "a string".
     pub(crate) kind: &'static str,
+    /// Its type in a schema: `string`. Every integer is `int` (decision AC).
+    pub(crate) surreal: &'static str,
     /// Whether a value is of that kind.
     pub(crate) accepts: fn(&Value) -> bool,
     pub(crate) write: for<'m> fn(Peek<'m, 'static>) -> Value,
@@ -227,11 +229,12 @@ fn is_timestamp(value: &Value) -> bool {
 }
 
 macro_rules! leaves {
-    ($($ty:ty => $kind:literal, $accepts:ident;)*) => {
+    ($($ty:ty => $kind:literal, $accepts:ident, $surreal:literal;)*) => {
         static LEAVES: &[Leaf] = &[$(
             Leaf {
                 shape: <$ty as Facet<'static>>::SHAPE,
                 kind: $kind,
+                surreal: $surreal,
                 accepts: $accepts,
                 write: write_leaf::<$ty>,
                 read: read_leaf::<$ty>,
@@ -241,25 +244,25 @@ macro_rules! leaves {
 }
 
 leaves! {
-    bool => "a bool", is_bool;
-    i8 => "a number", is_number;
-    i16 => "a number", is_number;
-    i32 => "a number", is_number;
-    i64 => "a number", is_number;
-    isize => "a number", is_number;
-    u8 => "a number", is_number;
-    u16 => "a number", is_number;
-    u32 => "a number", is_number;
-    u64 => "a number", is_number;
-    usize => "a number", is_number;
-    f32 => "a number", is_number;
-    f64 => "a number", is_number;
-    String => "a string", is_string;
-    Cow<'static, str> => "a string", is_string;
-    DateTime<Utc> => "a datetime", is_datetime;
-    NaiveDate => "a date", is_date;
-    NaiveTime => "a time", is_time;
-    NaiveDateTime => "a timestamp", is_timestamp;
+    bool => "a bool", is_bool, "bool";
+    i8 => "a number", is_number, "int";
+    i16 => "a number", is_number, "int";
+    i32 => "a number", is_number, "int";
+    i64 => "a number", is_number, "int";
+    isize => "a number", is_number, "int";
+    u8 => "a number", is_number, "int";
+    u16 => "a number", is_number, "int";
+    u32 => "a number", is_number, "int";
+    u64 => "a number", is_number, "int";
+    usize => "a number", is_number, "int";
+    f32 => "a number", is_number, "float";
+    f64 => "a number", is_number, "float";
+    String => "a string", is_string, "string";
+    Cow<'static, str> => "a string", is_string, "string";
+    DateTime<Utc> => "a datetime", is_datetime, "datetime";
+    NaiveDate => "a date", is_date, "date";
+    NaiveTime => "a time", is_time, "time";
+    NaiveDateTime => "a timestamp", is_timestamp, "timestamp";
 }
 
 /// A `Value`'s kind, as a message names it: "a string", "an object".

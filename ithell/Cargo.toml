@@ -35,3 +35,7 @@ surrealdb-types = { workspace = true }
 
 [dev-dependencies]
 googletest = { workspace = true }
+# `tests/schema_db.rs`: the schema loaded into an embedded SurrealDB, to show
+# it is accepted and enforces what it says (decision AH).
+surrealdb = { workspace = true }
+tokio = { workspace = true }

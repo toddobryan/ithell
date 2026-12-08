@@ -12,7 +12,6 @@ use cet::Ref;
 use facet::Facet;
 use googletest::prelude::*;
 use ithell::{StorageSpec, TableSpec};
-use surrealdb_types::Value;
 
 #[derive(Facet, Clone, Debug, PartialEq)]
 struct Question {
@@ -29,16 +28,16 @@ struct Wide {
 #[derive(Facet, Clone, Debug, PartialEq)]
 struct Code(String);
 
-fn code_to_value(code: &Code) -> Value {
-    Value::String(code.0.clone())
+fn code_to_text(code: &Code) -> String {
+    code.0.clone()
 }
 
 #[expect(
     clippy::unnecessary_wraps,
     reason = "a conversion's read returns a Result"
 )]
-fn code_from_value(_value: Value) -> Result<Code, String> {
-    Ok(Code(String::new()))
+fn code_from_text(text: String) -> Result<Code, String> {
+    Ok(Code(text))
 }
 
 /// Where `declare` panicked: the file and line the panic hook was given.
@@ -63,8 +62,8 @@ fn a_storage_specs_panic_points_at_the_devs_line() {
 
     let line = line!() + 3;
     let at = panic_location(|| {
-        let spec = StorageSpec::new().with_conversion::<Code>(code_to_value, code_from_value);
-        drop(spec.with_conversion::<Code>(code_to_value, code_from_value));
+        let spec = StorageSpec::new().with_conversion::<Code, String>(code_to_text, code_from_text);
+        drop(spec.with_conversion::<Code, String>(code_to_text, code_from_text));
     });
     expect_eq!(
         at,

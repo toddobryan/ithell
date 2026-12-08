@@ -22,46 +22,129 @@ pub(crate) fn check(
     path: &mut Path,
     seen: &mut HashSet<ConstTypeId>,
 ) -> Result<(), Problem> {
-    if !seen.insert(shape.id) {
-        return Ok(());
+    Check {
+        storage,
+        within: None,
     }
-    match classify(storage, shape) {
-        Kind::Conversion(_) | Kind::Email | Kind::Leaf(_) => Ok(()),
-        Kind::Password => Err(Problem::new(path, What::Password)),
-        Kind::Ref { target } => has_table(storage, target, path),
-        Kind::Option(inner) | Kind::Pointer(inner) => check(storage, inner, path, seen),
-        Kind::List(item) | Kind::Array(item, _) | Kind::Set(item) => {
-            path.any_item(|path| check(storage, item, path, seen))
+    .check(shape, path, seen)
+}
+
+/// One check: of a model, or of the type a conversion stores.
+#[derive(Clone, Copy)]
+struct Check<'s> {
+    storage: &'s Storage,
+    /// The type whose conversion stores what is being checked, if any.
+    /// Inside it, a type with a conversion of its own is refused (decision
+    /// AD), so one conversion never leads to another.
+    within: Option<&'static Shape>,
+}
+
+impl Check<'_> {
+    fn check(
+        self,
+        shape: &'static Shape,
+        path: &mut Path,
+        seen: &mut HashSet<ConstTypeId>,
+    ) -> Result<(), Problem> {
+        if !seen.insert(shape.id) {
+            return Ok(());
         }
-        Kind::Map { key, value } => {
-            if key.id != String::SHAPE.id {
-                return Err(Problem::new(path, What::MapKey { key }));
-            }
-            path.any_item(|path| check(storage, value, path, seen))
-        }
-        Kind::Newtype(field) => check(storage, field.shape(), path, seen),
-        Kind::Struct(fields) => check_fields(storage, fields, path, seen),
-        Kind::Tuple => Err(Problem::new(path, What::Tuple { ty: shape })),
-        Kind::TupleStruct => Err(Problem::new(path, What::TupleStruct { ty: shape })),
-        Kind::TupleVariant(variant) => Err(path.variant(variant.name, |path| {
-            Problem::new(
-                path,
-                What::TupleVariant {
-                    variant: variant.name,
-                    count: variant.data.fields.len(),
-                },
-            )
-        })),
-        Kind::RefEnum(variants) => check_ref_enum(storage, shape, variants, path),
-        Kind::Enum(_, variants) => check_variants(storage, variants, path, seen),
-        Kind::UntaggedWithData(variant) => Err(Problem::new(
-            path,
-            What::UntaggedWithData {
-                ty: shape,
-                variant: variant.name,
+        let storage = self.storage;
+        match classify(storage, shape) {
+            Kind::Conversion(conversion) => match self.within {
+                Some(outer) => Err(Problem::new(
+                    path,
+                    What::NestedConversion { ty: shape, outer },
+                )),
+                // Its own `seen`: a type met outside a conversion's type
+                // was checked without this refusal, so it is checked again.
+                None => Check {
+                    storage,
+                    within: Some(conversion.shape),
+                }
+                .check(conversion.stored, path, &mut HashSet::new()),
             },
-        )),
-        Kind::Unsupported => Err(Problem::new(path, What::CannotConvert { ty: shape })),
+            Kind::Email | Kind::Leaf(_) => Ok(()),
+            Kind::Password => Err(Problem::new(path, What::Password)),
+            Kind::Ref { target } => has_table(storage, target, path),
+            Kind::Option(inner) | Kind::Pointer(inner) => self.check(inner, path, seen),
+            Kind::List(item) | Kind::Array(item, _) | Kind::Set(item) => {
+                path.any_item(|path| self.check(item, path, seen))
+            }
+            Kind::Map { key, value } => {
+                if key.id != String::SHAPE.id {
+                    return Err(Problem::new(path, What::MapKey { key }));
+                }
+                path.any_item(|path| self.check(value, path, seen))
+            }
+            Kind::Newtype(field) => self.check(field.shape(), path, seen),
+            Kind::Struct(fields) => self.check_fields(fields, path, seen),
+            Kind::Tuple => Err(Problem::new(path, What::Tuple { ty: shape })),
+            Kind::TupleStruct => Err(Problem::new(path, What::TupleStruct { ty: shape })),
+            Kind::TupleVariant(variant) => Err(path.variant(variant.name, |path| {
+                Problem::new(
+                    path,
+                    What::TupleVariant {
+                        variant: variant.name,
+                        count: variant.data.fields.len(),
+                    },
+                )
+            })),
+            Kind::RefEnum(variants) => check_ref_enum(storage, shape, variants, path),
+            Kind::Enum(_, variants) => self.check_variants(variants, path, seen),
+            Kind::UntaggedWithData(variant) => Err(Problem::new(
+                path,
+                What::UntaggedWithData {
+                    ty: shape,
+                    variant: variant.name,
+                },
+            )),
+            Kind::Unsupported => Err(Problem::new(
+                path,
+                What::CannotConvert {
+                    ty: shape,
+                    within: self.within,
+                },
+            )),
+        }
+    }
+
+    fn check_fields(
+        self,
+        fields: &'static [Field],
+        path: &mut Path,
+        seen: &mut HashSet<ConstTypeId>,
+    ) -> Result<(), Problem> {
+        for field in fields {
+            path.field(field.name, |path| {
+                if field.is_flattened() {
+                    return Err(Problem::new(path, What::Flatten { field: field.name }));
+                }
+                if let Some(attr) = skip_attribute(field) {
+                    return Err(Problem::new(path, What::Skip { attr }));
+                }
+                self.check(field.shape(), path, seen)
+            })?;
+        }
+        Ok(())
+    }
+
+    fn check_variants(
+        self,
+        variants: &'static [Variant],
+        path: &mut Path,
+        seen: &mut HashSet<ConstTypeId>,
+    ) -> Result<(), Problem> {
+        for variant in variants {
+            path.variant(variant.name, |path| {
+                if holds_one_value(variant) {
+                    self.check(variant.data.fields[0].shape(), path, seen)
+                } else {
+                    self.check_fields(variant.data.fields, path, seen)
+                }
+            })?;
+        }
+        Ok(())
     }
 }
 
@@ -71,26 +154,6 @@ fn has_table(storage: &Storage, target: &'static Shape, path: &Path) -> Result<(
     } else {
         Err(Problem::new(path, What::NoTable { target }))
     }
-}
-
-fn check_fields(
-    storage: &Storage,
-    fields: &'static [Field],
-    path: &mut Path,
-    seen: &mut HashSet<ConstTypeId>,
-) -> Result<(), Problem> {
-    for field in fields {
-        path.field(field.name, |path| {
-            if field.is_flattened() {
-                return Err(Problem::new(path, What::Flatten { field: field.name }));
-            }
-            if let Some(attr) = skip_attribute(field) {
-                return Err(Problem::new(path, What::Skip { attr }));
-            }
-            check(storage, field.shape(), path, seen)
-        })?;
-    }
-    Ok(())
 }
 
 /// Which of facet's skips `field` has, as written. `skip` sets the flags of
@@ -107,24 +170,6 @@ fn skip_attribute(field: &Field) -> Option<&'static str> {
     } else {
         None
     }
-}
-
-fn check_variants(
-    storage: &Storage,
-    variants: &'static [Variant],
-    path: &mut Path,
-    seen: &mut HashSet<ConstTypeId>,
-) -> Result<(), Problem> {
-    for variant in variants {
-        path.variant(variant.name, |path| {
-            if holds_one_value(variant) {
-                check(storage, variant.data.fields[0].shape(), path, seen)
-            } else {
-                check_fields(storage, variant.data.fields, path, seen)
-            }
-        })?;
-    }
-    Ok(())
 }
 
 /// Every variant's `Ref` has a table, and no two share one, since the

@@ -16,7 +16,8 @@ design reasoning these notes link to).
 ## Workspace layout
 
 ```
-ithell/      — the crate: TableSpec (box 4), StorageSpec/Storage (box 5).
+ithell/      — the crate: TableSpec (box 4), StorageSpec/Storage (box 5),
+               Storage::schema (box 6).
 reference/   — surreal-table and surreal-table-macros, moved from apcsp
                `db60c9b` (2026-12-05) to read beside the replacement. apcsp
                depends on them here by path and has no copy of its own, so
@@ -46,13 +47,12 @@ reference/   — surreal-table and surreal-table-macros, moved from apcsp
   A to M. All DECIDED 2026-12-05.
 - `ITHELL_PLAN.md`: the work, as one list of boxes: cet's `Ref<T>` and
   representation macro, then Ithell itself, then apcsp's move onto it, then
-  deleting `reference/`. Boxes 1 to 5 done (2026-12-07).
+  deleting `reference/`. Boxes 1 to 6 done (2026-12-07).
 - `STORAGE_DECISIONS.md` + `STORAGE_PLAN.md`: box 5 (`StorageSpec`,
   `Storage`) split into boxes of its own, 2026-12-07; all done.
-- Box 6 (the schema) is DECIDED (ITHELL_DECISIONS AB to AI) but waits on
-  `with_conversion::<T, R>` (AD). cet-storage (AI, a plan in cet) is done
-  (2026-12-07): `TableSpec` reads `cet::FieldDescriptor` and
-  `cet_storage::StorageDescriptor`.
+- Box 6 (the schema, ITHELL_DECISIONS AB to AI) is done (2026-12-07),
+  with `with_conversion::<T, R>` (AD) first; what the database settled is
+  ITHELL_DECISIONS "What building box 6 found". Next is box 7, `table!`.
 
 ## How Todd works
 
@@ -71,6 +71,12 @@ goldens depend on it; keep it equal to cet's, formoxus's and apcsp's.
 
 `just ci` runs fmt, clippy, tests and docs. Run `just hooks` once per clone
 for the pre-commit fmt check.
+
+`tests/schema.rs` runs an embedded SurrealDB (`surrealdb` with `kv-mem`,
+a dev-dependency; the first build takes minutes). In a debug build the
+engine overflows a test thread's stack, so its `run` helper gives it a
+64 MiB thread of its own; a new test that opens a database must go
+through `run`.
 
 ## `.claude/memory/`
 

@@ -35,6 +35,15 @@ work is `STORAGE_PLAN.md`.
    `TableSpec`'s methods are, so a panic points at the dev's line
    (`storage_spec_caller.rs`).
 
+7. **A conversion is to a Rust type `R`** (`ITHELL_DECISIONS.md` AD,
+   built 2026-12-07, after box 5): `with_conversion::<T, R>(fn(&T) -> R,
+   fn(R) -> Result<T, String>)`. `Conversion` keeps `R`'s shape, and its
+   closures take the `Storage` and the path, to walk `R`. The check walks
+   `R` with a `seen` set of its own (a type met outside it was checked
+   without AD's refusal), knowing which conversion it is inside, so it can
+   refuse a converted type there (messages 31 and 32). Decision 6 below
+   and API point 1 describe the first version.
+
 ## Settled elsewhere, not reopened here
 
 1. **The API** (ithell T): `StorageSpec::new()`, `.with_table(Table<M>)`,
@@ -327,7 +336,8 @@ two names are used side by side.
 ## Every message
 
 All approved by Todd, 2026-12-07 (28 to 30 and the note under 1 later
-the same day); the tests pin them exactly, so copy
+the same day), except 31 and 32, which Claude wrote after AD that evening
+(Todd: messages need not be run by him); the tests pin them exactly, so copy
 them from here or from the tests, never from memory. `{braces}` mark what
 is filled in:
 
@@ -356,7 +366,7 @@ same text, without the prefix, is the `WriteError` or `ReadError` that
 1. A type the walk cannot convert and no conversion covers.
 
    ```text
-   `{path}` has type `{type}`, which ithell cannot convert; register a conversion for it with `with_conversion::<{type}>(…)`
+   `{path}` has type `{type}`, which ithell cannot convert; register a conversion for it with `with_conversion::<{type}, …>(…)`
    ```
 
    An internally tagged enum with a variant holding one unnamed value
@@ -463,6 +473,30 @@ same text, without the prefix, is the `WriteError` or `ReadError` that
 
     Test: `an_untagged_enum_with_data_is_refused`.
 
+31. Inside the type a conversion stores (`ITHELL_DECISIONS.md` AD), a
+    type the walk cannot convert. `{Type}` is the converted type. The path
+    goes on into the stored type by its field names, so it ends at the
+    converted field when the stored type is the problem itself. Added by
+    Claude, 2026-12-07 (Todd: messages need not be run by him).
+
+    ```text
+    `{path}` has type `{type}`, which ithell cannot convert, inside what `{Type}`'s conversion stores; a conversion must store a type ithell converts itself
+    ```
+
+    Test: `a_conversion_to_a_type_the_walk_cannot_convert_is_refused`.
+
+32. Inside the type a conversion stores, a type with a conversion of its
+    own, the converted type itself included: one conversion never leads
+    to another (AD).
+
+    ```text
+    `{path}` has type `{type}`, which has a conversion of its own, inside what `{Type}`'s conversion stores; a conversion must store a type ithell converts itself
+    ```
+
+    Tests: `a_conversion_to_a_type_with_a_conversion_is_refused`,
+    `a_conversion_to_a_type_holding_a_converted_type_is_refused`,
+    `a_conversion_to_its_own_type_is_refused`.
+
 ### What `.build()` and `with_conversion` refuse
 
 No path: these are about the declarations, not a model.
@@ -488,7 +522,7 @@ No path: these are about the declarations, not a model.
     `` `StorageSpec`: `` prefix).
 
     ```text
-    `with_conversion::<{type}>(…)` is written twice
+    `with_conversion::<{type}, …>(…)` is written twice
     ```
 
     Test: `a_conversion_given_twice_is_refused`.
@@ -616,6 +650,11 @@ No path: these are about the declarations, not a model.
     ```text
     `{path}`: {the conversion's message}
     ```
+
+    Since `ITHELL_DECISIONS.md` AD (2026-12-07) the read function is
+    given an `R`, read by the walk first, so a stored value of the wrong
+    kind gets 16 and never reaches it
+    (`a_stored_value_of_the_wrong_kind_is_refused_before_the_conversion`).
 
     Test: `a_conversions_refusal_is_a_read_error_at_its_path`.
 

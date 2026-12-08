@@ -12,10 +12,10 @@
 //! gathered by [`StorageSpec`] into a [`Storage`], which turns a model into
 //! the `Value` SurrealDB stores ([`Storage::to_value`]) and back
 //! ([`Storage::from_value`]) by walking its facet shape, with no code
-//! generated per model.
+//! generated per model, and writes the SurrealQL that defines every table
+//! ([`Storage::schema`]).
 //!
-//! That is all that is built so far; the schema, `table!` and queries come
-//! next. At the repo root, `ITHELL_DECISIONS.md` has the design and
+//! That is all that is built so far; `table!` and queries come next. At the repo root, `ITHELL_DECISIONS.md` has the design and
 //! `ITHELL_PLAN.md` the work. It replaces apcsp-dioxus's `surreal-table`,
 //! whose code is in `reference/` until then.
 

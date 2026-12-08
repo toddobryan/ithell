@@ -260,7 +260,7 @@ fn question_object() -> surrealdb_types::Object {
 }
 
 /// apcsp's `Language`, stored by its code, not as facet would write it
-/// (finding 5), through a registered conversion.
+/// (finding 5), through a registered conversion to a `String`.
 #[derive(Facet, Clone, Debug, PartialEq)]
 #[repr(u8)]
 enum Language {
@@ -269,30 +269,63 @@ enum Language {
     Unknown(String),
 }
 
-fn language_to_value(language: &Language) -> Value {
-    let code = match language {
-        Language::English => "en",
-        Language::Spanish => "es",
-        Language::Unknown(code) => code,
-    };
-    Value::String(code.to_string())
+fn language_code(language: &Language) -> String {
+    match language {
+        Language::English => "en".to_string(),
+        Language::Spanish => "es".to_string(),
+        Language::Unknown(code) => code.clone(),
+    }
 }
 
-fn language_from_value(value: Value) -> Result<Language, String> {
-    match value {
-        Value::String(code) => Ok(match code.as_str() {
-            "en" => Language::English,
-            "es" => Language::Spanish,
-            _ => Language::Unknown(code),
-        }),
-        _ => Err("not a language code".to_string()),
+/// A code is two or more lowercase letters.
+fn language_from_code(code: String) -> Result<Language, String> {
+    match code.as_str() {
+        "en" => Ok(Language::English),
+        "es" => Ok(Language::Spanish),
+        _ if code.len() >= 2 && code.chars().all(|c| c.is_ascii_lowercase()) => {
+            Ok(Language::Unknown(code))
+        }
+        _ => Err(format!("{code:?} is not a language code")),
     }
+}
+
+/// Two unnamed values, which the walk refuses (decision G), stored as a
+/// struct with named fields through a conversion.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Pair(i32, i32);
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn pair_to_point(pair: &Pair) -> Point {
+    Point {
+        x: pair.0,
+        y: pair.1,
+    }
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    clippy::needless_pass_by_value,
+    reason = "a conversion's read is given the stored value, and returns a `Result`"
+)]
+fn pair_from_point(point: Point) -> Result<Pair, String> {
+    Ok(Pair(point.x, point.y))
 }
 
 #[derive(Facet, Clone, Debug, PartialEq)]
 struct Person {
     language: Language,
     others: Vec<Language>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Segment {
+    start: Pair,
+    end: Option<Pair>,
 }
 
 #[derive(Facet, Clone, Debug, PartialEq)]
@@ -313,7 +346,8 @@ fn storage() -> Storage {
         .with_table(TableSpec::<Source>::new().build())
         .with_table(TableSpec::<Course>::new().with_name("class").build())
         .with_table(TableSpec::<Loose>::new().schemaless().build())
-        .with_conversion::<Language>(language_to_value, language_from_value)
+        .with_conversion::<Language, String>(language_code, language_from_code)
+        .with_conversion::<Pair, Point>(pair_to_point, pair_from_point)
         .build()
 }
 
@@ -568,11 +602,64 @@ fn a_registered_type_is_written_by_its_conversion_wherever_it_is() {
 fn a_conversions_refusal_is_a_read_error_at_its_path() {
     let value = Value::Object(object! {
         language: "es".to_string(),
+        others: array!["en".to_string(), "EN".to_string()],
+    });
+    expect_that!(
+        storage().from_value::<Person>(value),
+        err(displays_as(eq(
+            r#"`Person.others[1]`: "EN" is not a language code"#
+        )))
+    );
+}
+
+/// The stored value is read as the conversion's type first, so a value of
+/// the wrong kind gets the walk's own message, and the conversion never
+/// sees it (decision AD).
+#[gtest]
+fn a_stored_value_of_the_wrong_kind_is_refused_before_the_conversion() {
+    let value = Value::Object(object! {
+        language: "es".to_string(),
         others: array!["en".to_string(), 3],
     });
     expect_that!(
         storage().from_value::<Person>(value),
-        err(displays_as(eq("`Person.others[1]`: not a language code")))
+        err(displays_as(eq(
+            "`Person.others[1]`: expected a string, found a number"
+        )))
+    );
+}
+
+/// A conversion's type is stored as the walk stores that type: here a
+/// struct, as an object.
+#[gtest]
+fn a_conversion_to_a_struct_is_written_as_the_struct() {
+    let segment = Segment {
+        start: Pair(1, 2),
+        end: Some(Pair(3, 4)),
+    };
+    let storage = storage();
+    let value = storage.to_value(&segment).unwrap();
+    expect_that!(
+        value,
+        eq(&Value::Object(object! {
+            start: object! { x: 1, y: 2 },
+            end: object! { x: 3, y: 4 },
+        }))
+    );
+    expect_that!(storage.from_value::<Segment>(value), ok(eq(&segment)));
+}
+
+/// A path goes on into the conversion's type, by its field names.
+#[gtest]
+fn a_problem_inside_a_conversions_type_is_at_its_path() {
+    let value = Value::Object(object! {
+        start: object! { x: 1 },
+    });
+    expect_that!(
+        storage().from_value::<Segment>(value),
+        err(displays_as(eq(
+            "`Segment.start.y`: missing, and only an `Option` field may be"
+        )))
     );
 }
 
@@ -894,7 +981,7 @@ fn a_type_the_walk_cannot_convert_is_a_write_error() {
         storage().to_value(&Wide { big: 1 }),
         err(displays_as(eq(
             "`Wide.big` has type `u128`, which ithell cannot convert; register a conversion for \
-             it with `with_conversion::<u128>(…)`"
+             it with `with_conversion::<u128, …>(…)`"
         )))
     );
 }
@@ -906,7 +993,7 @@ fn a_type_the_walk_cannot_convert_is_a_read_error() {
         storage().from_value::<Wide>(value),
         err(displays_as(eq(
             "`Wide.big` has type `u128`, which ithell cannot convert; register a conversion for \
-             it with `with_conversion::<u128>(…)`"
+             it with `with_conversion::<u128, …>(…)`"
         )))
     );
 }

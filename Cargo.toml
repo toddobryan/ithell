@@ -58,6 +58,11 @@ serde = { version = "1", features = ["derive"] }
 # from apcsp's copy: rustc no longer offers hyper_util's `IntoValue` as a
 # second candidate.
 surrealdb-types = { version = "4.0.2" }
+# The embedded database the schema tests load the schema into (decision AH):
+# in memory, with none of the default network protocols.
+surrealdb = { version = "4.0.2", default-features = false, features = ["kv-mem"] }
+# To run those tests: the SDK is async. apcsp's version and features.
+tokio = { version = "1.52.3", features = ["macros", "rt"] }
 trybuild = { version = "1.0.116" }
 # The same versions as cet's: two minor versions of facet are two unrelated
 # `Facet` traits, and a model's shape from one cannot be read by the other.

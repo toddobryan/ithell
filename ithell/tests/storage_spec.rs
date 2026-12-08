@@ -11,7 +11,7 @@ use cet::{Password, Ref};
 use facet::Facet;
 use googletest::prelude::*;
 use ithell::{StorageSpec, TableSpec};
-use surrealdb_types::Value;
+use surrealdb_types::{Value, array, object};
 
 #[derive(Facet, Clone, Debug, PartialEq)]
 struct Source {
@@ -252,27 +252,103 @@ enum Language {
     Unknown(String),
 }
 
-fn language_to_value(_: &Language) -> Value {
-    Value::String("en".to_string())
+fn language_code(_: &Language) -> String {
+    "en".to_string()
 }
 
 #[expect(
     clippy::unnecessary_wraps,
     reason = "a conversion's read must return a `Result`"
 )]
-fn language_from_value(_: Value) -> Result<Language, String> {
+fn language_from_code(_: String) -> Result<Language, String> {
     Ok(Language::English)
 }
 
-fn u128_to_value(n: &u128) -> Value {
-    Value::String(n.to_string())
+fn u128_to_text(n: &u128) -> String {
+    n.to_string()
 }
 
-fn u128_from_value(value: Value) -> Result<u128, String> {
-    match value {
-        Value::String(text) => text.parse().map_err(|_| "not a u128".to_string()),
-        _ => Err("not a u128".to_string()),
-    }
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "a conversion's read is given the stored value"
+)]
+fn u128_from_text(text: String) -> Result<u128, String> {
+    text.parse().map_err(|_| format!("{text:?} is not a u128"))
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Speaker {
+    id: Ref<Speaker>,
+    language: Language,
+}
+
+/// A code of its own, which a test gives a conversion too.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Code(String);
+
+fn language_to_code(_: &Language) -> Code {
+    Code("en".to_string())
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "a conversion's read must return a `Result`"
+)]
+fn language_from_code_type(_: Code) -> Result<Language, String> {
+    Ok(Language::English)
+}
+
+fn code_to_text(code: &Code) -> String {
+    code.0.clone()
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "a conversion's read must return a `Result`"
+)]
+fn code_from_text(text: String) -> Result<Code, String> {
+    Ok(Code(text))
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Codes {
+    codes: Vec<Code>,
+}
+
+fn language_to_codes(_: &Language) -> Codes {
+    Codes { codes: Vec::new() }
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "a conversion's read must return a `Result`"
+)]
+fn language_from_codes(_: Codes) -> Result<Language, String> {
+    Ok(Language::English)
+}
+
+fn language_to_u128(_: &Language) -> u128 {
+    0
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "a conversion's read must return a `Result`"
+)]
+fn language_from_u128(_: u128) -> Result<Language, String> {
+    Ok(Language::English)
+}
+
+fn language_itself(language: &Language) -> Language {
+    language.clone()
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "a conversion's read must return a `Result`"
+)]
+fn language_from_itself(language: Language) -> Result<Language, String> {
+    Ok(language)
 }
 
 // ----- What builds -------------------------------------------------------
@@ -296,7 +372,7 @@ fn tables_may_come_in_any_order() {
 fn a_conversion_covers_a_type_the_walk_cannot_convert() {
     let storage = StorageSpec::new()
         .with_table(TableSpec::<Wide>::new().build())
-        .with_conversion::<u128>(u128_to_value, u128_from_value)
+        .with_conversion::<u128, String>(u128_to_text, u128_from_text)
         .build();
     let wide = Wide {
         id: Ref::new("w1"),
@@ -341,7 +417,7 @@ fn an_untagged_enum_of_unit_variants_builds() {
 #[test]
 #[should_panic(
     expected = "`StorageSpec`: `Wide.big` has type `u128`, which ithell cannot convert; register \
-                a conversion for it with `with_conversion::<u128>(…)`"
+                a conversion for it with `with_conversion::<u128, …>(…)`"
 )]
 fn a_field_the_walk_cannot_convert_is_refused() {
     let _ = StorageSpec::new()
@@ -352,7 +428,7 @@ fn a_field_the_walk_cannot_convert_is_refused() {
 #[test]
 #[should_panic(
     expected = "`StorageSpec`: `Deep.items[].big` has type `u128`, which ithell cannot convert; \
-                register a conversion for it with `with_conversion::<u128>(…)`"
+                register a conversion for it with `with_conversion::<u128, …>(…)`"
 )]
 fn a_type_deep_inside_a_model_is_refused_at_its_path() {
     let _ = StorageSpec::new()
@@ -364,7 +440,7 @@ fn a_type_deep_inside_a_model_is_refused_at_its_path() {
 #[test]
 #[should_panic(
     expected = "`StorageSpec`: `Parcel.size.$Big.n` has type `u128`, which ithell cannot convert; \
-                register a conversion for it with `with_conversion::<u128>(…)`"
+                register a conversion for it with `with_conversion::<u128, …>(…)`"
 )]
 fn a_type_inside_a_variant_is_refused_at_its_path() {
     let _ = StorageSpec::new()
@@ -376,7 +452,7 @@ fn a_type_inside_a_variant_is_refused_at_its_path() {
 #[test]
 #[should_panic(
     expected = "`StorageSpec`: `Lookup.by_name[].big` has type `u128`, which ithell cannot \
-                convert; register a conversion for it with `with_conversion::<u128>(…)`"
+                convert; register a conversion for it with `with_conversion::<u128, …>(…)`"
 )]
 fn a_type_inside_a_map_is_refused_at_its_path() {
     let _ = StorageSpec::new()
@@ -389,7 +465,7 @@ fn a_type_inside_a_map_is_refused_at_its_path() {
 #[test]
 #[should_panic(
     expected = "`StorageSpec`: `Renamed.title` has type `u128`, which ithell cannot convert; \
-                register a conversion for it with `with_conversion::<u128>(…)`"
+                register a conversion for it with `with_conversion::<u128, …>(…)`"
 )]
 fn a_path_names_a_renamed_field_by_its_rust_name() {
     let _ = StorageSpec::new()
@@ -567,7 +643,7 @@ fn a_tuple_variant_is_refused() {
 #[test]
 #[should_panic(
     expected = "`StorageSpec`: `WithTaggedValue.value` has type `Tagged`, which ithell cannot \
-                convert; register a conversion for it with `with_conversion::<Tagged>(…)`"
+                convert; register a conversion for it with `with_conversion::<Tagged, …>(…)`"
 )]
 fn an_internally_tagged_variant_holding_one_value_is_refused() {
     let _ = StorageSpec::new()
@@ -608,9 +684,85 @@ fn one_model_with_two_tables_is_refused() {
 }
 
 #[test]
-#[should_panic(expected = "`with_conversion::<Language>(…)` is written twice")]
+#[should_panic(expected = "`with_conversion::<Language, …>(…)` is written twice")]
 fn a_conversion_given_twice_is_refused() {
     let _ = StorageSpec::new()
-        .with_conversion::<Language>(language_to_value, language_from_value)
-        .with_conversion::<Language>(language_to_value, language_from_value);
+        .with_conversion::<Language, String>(language_code, language_from_code)
+        .with_conversion::<Language, String>(language_code, language_from_code);
+}
+
+// ----- A conversion's own type (decision AD) ---------------------------------
+
+/// A conversion's type is checked as a model's is.
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `Speaker.language` has type `u128`, which ithell cannot convert, \
+                inside what `Language`'s conversion stores; a conversion must store a type \
+                ithell converts itself"
+)]
+fn a_conversion_to_a_type_the_walk_cannot_convert_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<Speaker>::new().build())
+        .with_conversion::<Language, u128>(language_to_u128, language_from_u128)
+        .build();
+}
+
+/// Even when that type has a conversion of its own: one conversion never
+/// leads to another.
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `Speaker.language` has type `Code`, which has a conversion of its \
+                own, inside what `Language`'s conversion stores; a conversion must store a type \
+                ithell converts itself"
+)]
+fn a_conversion_to_a_type_with_a_conversion_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<Speaker>::new().build())
+        .with_conversion::<Language, Code>(language_to_code, language_from_code_type)
+        .with_conversion::<Code, String>(code_to_text, code_from_text)
+        .build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `Speaker.language.codes[]` has type `Code`, which has a \
+                conversion of its own, inside what `Language`'s conversion stores; a conversion \
+                must store a type ithell converts itself"
+)]
+fn a_conversion_to_a_type_holding_a_converted_type_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<Speaker>::new().build())
+        .with_conversion::<Language, Codes>(language_to_codes, language_from_codes)
+        .with_conversion::<Code, String>(code_to_text, code_from_text)
+        .build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `Speaker.language` has type `Language`, which has a conversion of \
+                its own, inside what `Language`'s conversion stores; a conversion must store a \
+                type ithell converts itself"
+)]
+fn a_conversion_to_its_own_type_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<Speaker>::new().build())
+        .with_conversion::<Language, Language>(language_itself, language_from_itself)
+        .build();
+}
+
+/// Outside a conversion's type, a type holding a converted type is stored
+/// as usual: the refusal above is about conversions, not about `Codes`.
+#[gtest]
+fn a_converted_type_outside_a_conversions_type_is_stored_by_its_conversion() {
+    let storage = StorageSpec::new()
+        .with_conversion::<Code, String>(code_to_text, code_from_text)
+        .build();
+    expect_that!(
+        storage.to_value(&Codes {
+            codes: vec![Code("en".to_string())]
+        }),
+        ok(eq(&Value::Object(object! {
+            codes: array!["en".to_string()],
+        })))
+    );
 }

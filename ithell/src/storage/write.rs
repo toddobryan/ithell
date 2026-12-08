@@ -21,7 +21,7 @@ impl Storage {
     ) -> Result<Value, Problem> {
         let shape = peek.shape();
         match classify(self, shape) {
-            Kind::Conversion(conversion) => Ok((conversion.write)(peek)),
+            Kind::Conversion(conversion) => (conversion.write)(self, peek, path),
             Kind::Leaf(leaf) => Ok((leaf.write)(peek)),
             Kind::Email => {
                 let email = peek.get::<Email>().or_bug(path)?;
@@ -200,7 +200,13 @@ impl Storage {
             &mut std::collections::HashSet::new(),
         ) {
             Err(problem) => problem,
-            Ok(()) => Problem::new(&path, What::CannotConvert { ty: shape }),
+            Ok(()) => Problem::new(
+                &path,
+                What::CannotConvert {
+                    ty: shape,
+                    within: None,
+                },
+            ),
         }
     }
 }

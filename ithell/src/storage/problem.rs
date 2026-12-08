@@ -21,8 +21,15 @@ pub(crate) struct Problem {
 #[derive(Debug)]
 pub(crate) enum What {
     // ----- Found by the check (no colon after the path, except one)
+    /// `within`: the type whose conversion stores it, if any.
     CannotConvert {
         ty: &'static Shape,
+        within: Option<&'static Shape>,
+    },
+    /// A type with a conversion inside the type `outer`'s conversion stores.
+    NestedConversion {
+        ty: &'static Shape,
+        outer: &'static Shape,
     },
     Password,
     NoTable {
@@ -127,10 +134,23 @@ impl fmt::Display for Problem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let path = &self.path;
         match &self.what {
-            What::CannotConvert { ty } => write!(
+            What::CannotConvert { ty, within: None } => write!(
                 f,
                 "`{path}` has type `{ty}`, which ithell cannot convert; register a conversion \
-                 for it with `with_conversion::<{ty}>(…)`"
+                 for it with `with_conversion::<{ty}, …>(…)`"
+            ),
+            What::CannotConvert {
+                ty,
+                within: Some(outer),
+            } => write!(
+                f,
+                "`{path}` has type `{ty}`, which ithell cannot convert, inside what `{outer}`'s \
+                 conversion stores; {STORES_ITSELF}"
+            ),
+            What::NestedConversion { ty, outer } => write!(
+                f,
+                "`{path}` has type `{ty}`, which has a conversion of its own, inside what \
+                 `{outer}`'s conversion stores; {STORES_ITSELF}"
             ),
             What::Password => write!(
                 f,
@@ -251,6 +271,9 @@ impl fmt::Display for Problem {
         }
     }
 }
+
+/// The end of a message about a conversion's type.
+const STORES_ITSELF: &str = "a conversion must store a type ithell converts itself";
 
 /// `a`, `a and b`, `a, b and c`, with `word` for "and" or "or".
 pub(crate) fn in_a_sentence(items: &[String], word: &str) -> String {

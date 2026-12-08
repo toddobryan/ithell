@@ -715,7 +715,11 @@ gets the walk's own message. Costs: the conversion's closures take the
 int`) cannot be expressed, since `surrealdb_types::Either2` is not
 `Facet` and an untagged enum with data is refused (F in
 `STORAGE_DECISIONS.md`). That last could be narrowed later (below). Box
-5's tests change to the new signature before box 6's are written.
+5's tests change to the new signature before box 6's are written. BUILT
+2026-12-07 by Claude (Todd: "Write the tests, but either before or after
+the implementation"), with two new messages, 31 and 32 in
+`STORAGE_DECISIONS.md`'s catalogue, and `R = Value` ruled out until an
+escape hatch is needed (Todd).
 
 **AE. One `ASSERT` per field, its parts joined with `AND`. DECIDED.** In
 this order: the integer type's range, for any integer narrower than `i64`
@@ -780,6 +784,63 @@ in any order (its decision D), and `TableSpec::new` now panics with
 `cet-storage`'s reason for a storage key written twice, as it did with
 `cet`'s for its own keys.
 
+### What building box 6 found
+
+Built 2026-12-07 by Claude (Todd: "Go ahead and do box 6. I'm feeling
+lazy"): `ithell/src/storage/schema.rs`, tested by `ithell/tests/schema.rs`
+(text, then the schema loaded into an embedded SurrealDB with `kv-mem`).
+What the database settled (AH), and the choices made on the way:
+
+1. **A map anywhere in a field's type makes it `FLEXIBLE`** (refines AC).
+   Without it a schemafull table refuses the map's keys outright ("no such
+   field exists"), not only at the top: inside an object literal
+   (`{counts: object}`) and an array (`array<object>`) too. `FLEXIBLE`
+   leaves the literal around the map strict, and SurrealDB refuses it on a
+   type with no `object` in it, so it is added only when the type has one.
+   A struct or enum holding itself is `object` inside itself, and flexible
+   for the same reason.
+2. **`REFERENCE` only on a type holding records and nothing else**
+   (refines AC's "every `Ref` anywhere"): SurrealDB refuses it on an
+   object literal, which is AF's case.
+3. **Every integer stays `int`** (AC), though SurrealDB 4 has `u8` to
+   `u64` and `i8` to `i32`: a value stored as one reads back as
+   `Number::U8` and so on, not the `Int` the walk reads. They refuse a
+   value out of range as the `ASSERT` does.
+4. **A `cet::min` replaces the integer type's lowest value, a `cet::max`
+   its highest** (refines AE), since a bound is a value of the type:
+   `$value >= 1 AND $value <= 4294967295`, not also `$value >= 0`. A
+   bound is printed by `Value::to_sql`, so a float is `1.5f`.
+5. **The `ASSERT`'s parentheses.** An `Option`'s one part is `$value IS
+   NONE OR part`, several are `$value IS NONE OR (a AND b)`; a
+   `with_assert` alone is as written, and after Ithell's parts is `AND
+   (…)`, with Ithell's in parentheses too when they are an `Option`'s.
+   `AND` binds tighter than `OR` in SurrealQL (probed), so the parentheses
+   are needed, not decoration.
+6. **Each block is headed `-- table`**, as apcsp's generator writes it,
+   so apcsp's file keeps its shape when the generator calls `schema()`.
+7. **`string::len` counts as cet does**, in `char`s (code points): a
+   combining mark or a skin-tone modifier is one each.
+8. **A `UNIQUE` index takes any number of `NONE`s.**
+9. **`string::is_email` and cet disagree.** cet takes HTML's rule, which
+   allows a last label that is all digits (`a@b.1`) and a local part with
+   a dot at either end or two together (`.a@b.c`, `a..b@c.d`);
+   SurrealDB refuses those. It also takes some cet refuses (`"a b"@c.d`,
+   `a@[1.2.3.4]`, `a@bücher.de`), which only matter to a value written by
+   other means, refused when read. SurrealDB's is the closer of the two to
+   the RFCs (5321, 5322, 6531): the dots it refuses are not allowed in an
+   unquoted local part, no top-level domain is all digits, and the quoted
+   local part, address literal and non-ASCII domain it takes are all
+   valid. HTML's own spec calls its rule "a willful violation of RFC
+   5322", made to keep forms simple. **DECIDED (Todd, 2026-12-08): keep
+   `string::is_email`**, as long as a refused save is handled; box 9
+   carries that.
+10. **A `u64` past `i64::MAX` cannot be stored**: the walk writes it as a
+    decimal, as the oracle does, and `TYPE int` refuses that.
+11. **The embedded engine overflows a test thread's 2 MiB stack** in a
+    debug build, so the tests run it on a thread of their own with 64 MiB.
+12. **`with_type` replaces the type only**: the `ASSERT`s and `REFERENCE`
+    still come from the Rust type, which is what the walk writes.
+
 ### Not converted or enforced yet, from box 6
 
 1. A constraint or `Ref` inside a nested struct (AF): no `ASSERT` or
@@ -796,6 +857,17 @@ in any order (its decision D), and `TableSpec::new` now panics with
    need this narrowed F to be read, and the check must refuse two
    alternatives of one kind (`Either2<String, Email>`). For a conversion's
    `R` in the storage crate only; a model cannot use them under rule 1.
+4. An email address cet takes and `string::is_email` refuses (found 9
+   above): it passes a form and is refused when saved. Kept so (Todd,
+   2026-12-08): SurrealDB's rule is the more correct one. Box 9's writes
+   return that refusal as an error naming the field, which the app shows
+   on the form. (Had it gone the other way, cet would publish its rule as
+   a pattern SurrealDB's regex can run, for Ithell to assert; rule 2 keeps
+   Ithell from writing it itself.)
+5. A `u64` past `i64::MAX` (found 10): refused by the database. `TYPE
+   u64` would take it, but reads back as `Number::U64` (found 3).
+6. A `with_type` on a field holding a `Ref` still gets `REFERENCE`, which
+   SurrealDB refuses unless the declared type holds only records.
 
 ## How the decisions were reached
 

@@ -311,19 +311,18 @@ impl<M: Facet<'static>> Default for TableSpec<M> {
 /// What a declaration says about one field.
 #[derive(Debug)]
 pub(crate) struct FieldSpec {
-    field: &'static Field,
+    pub(crate) field: &'static Field,
     /// What the model says about it, read once from its `cet` keys.
-    #[expect(dead_code, reason = "read by the schema, `ITHELL_PLAN.md` box 6")]
-    descriptor: FieldDescriptor,
+    pub(crate) descriptor: FieldDescriptor,
     /// What the model says about storing it, read once from its
     /// `cet_storage` keys.
-    storage: StorageDescriptor,
-    surreal_type: Option<String>,
-    flexible: bool,
-    computed: Option<String>,
-    assert: Option<String>,
-    index: bool,
-    on_delete: Option<OnDelete>,
+    pub(crate) storage: StorageDescriptor,
+    pub(crate) surreal_type: Option<String>,
+    pub(crate) flexible: bool,
+    pub(crate) computed: Option<String>,
+    pub(crate) assert: Option<String>,
+    pub(crate) index: bool,
+    pub(crate) on_delete: Option<OnDelete>,
 }
 
 impl FieldSpec {
@@ -362,8 +361,8 @@ pub(crate) struct TableEntry {
     pub(crate) model: &'static Shape,
     pub(crate) name: String,
     pub(crate) schemafull: bool,
-    #[expect(dead_code, reason = "read by the schema, `ITHELL_PLAN.md` box 6")]
-    fields: Vec<FieldSpec>,
+    /// One per field of the model, in the struct's order, the id included.
+    pub(crate) fields: Vec<FieldSpec>,
 }
 
 /// A finished table for the model `M`, from [`TableSpec::build`].

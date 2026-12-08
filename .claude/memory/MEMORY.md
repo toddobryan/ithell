@@ -3,7 +3,7 @@ Memory for the `ithell` repo, created 2026-12-05. The how-Todd-works notes were 
 **Index rule: one line per entry, under ~200 chars. Detail goes in the topic file, never here.**
 
 ## Start here / how Todd works
-- [**START HERE: next session**](next_session.md) — 2026-12-07: box 6 DECIDED (AB-AI); cet-storage DONE + TableSpec switched; NEXT with_conversion::<T,R>, then box 6
+- [**START HERE: next session**](next_session.md) — 2026-12-08: AD + box 6 committed; is_email kept (box 9 returns refused saves as field errors); NEXT box 7 table!
 - [SurrealDB 4.0.2: DONE](surrealdb_4_upgrade.md) — ithell committed 39eca77, apcsp 2026-12-05; findings unchanged; apcsp leftovers (session-store patch) in apcsp memory
 - [User role](user_role.md) — Todd writes core library code; I write tests, plans, memory, investigate; he edits the same files concurrently — re-read first
 - [Todd owns the runtime](feedback_todd_owns_the_runtime.md) — plans give what, why, traps; no finished code unless he asks; tests ahead: NO implementation; docs + dev-facing messages are MINE
@@ -29,6 +29,7 @@ Memory for the `ithell` repo, created 2026-12-05. The how-Todd-works notes were 
 
 ## SurrealDB gotchas (from apcsp)
 - [Array record ids](array_record_ids.md) — `table:[question:x, 3]` ids work, but `parse_simple(to_sql())` does NOT round-trip them
+- [Schema findings on 4.0.2](surrealdb_schema_findings.md) — maps need FLEXIBLE, REFERENCE only on records, sized ints read back sized, is_email≠HTML (kept, more correct), engine stack
 - [`{..}` walks return only the deepest level](surreal_recursive_walk_deepest_level.md) — use `{..+collect}` + a filter for leaves
 
 ## Gotchas

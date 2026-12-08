@@ -102,7 +102,7 @@ the order.
   refused at `.build()` if a table's model holds it, and at the first save
   or read otherwise (`STORAGE_DECISIONS.md` E).
 
-- [ ] **6.** **The schema,** per decisions E and F: `DEFINE TABLE`,
+- [x] **6.** **The schema,** per decisions E and F: `DEFINE TABLE`,
   `DEFINE FIELD` and `DEFINE INDEX` from the shape, cet's `FieldDescriptor`,
   cet-storage's `StorageDescriptor` and the declaration. A field's type comes from its Rust type (`option<…>` for
   an `Option`, `record<question>` for a `Ref<Question>`) unless the
@@ -125,6 +125,14 @@ the order.
   `cet-storage`, a plan in cet (AI), DONE 2026-12-07; and
   `with_conversion::<T, R>` (AD), which changes box 5's tests.
 
+  Done 2026-12-07 by Claude, at Todd's request: `with_conversion::<T, R>`
+  first (box 5's tests changed, 7 new), then `Storage::schema()` in
+  `ithell/src/storage/schema.rs`, tested by `ithell/tests/schema.rs` (52
+  tests: apcsp's tables against the oracle, one per rule, and the schema
+  loaded into an embedded SurrealDB). What the database settled, and what
+  is left, is `ITHELL_DECISIONS.md` "What building box 6 found" and the
+  list after it. `just ci` green, 251 tests.
+
 - [ ] **7.** **`table!`,** per decisions A and E: a function-like macro in
   the storage crate, written beside the model's crate rather than in it,
   that expands to the builder of box 4. Its value over the builder is that
@@ -146,7 +154,12 @@ the order.
   many by id, update and delete, each converting through box 5's walk, and
   one entry point that runs any SurrealQL with its values bound through the
   walk and its results read back through it. Creating sends the model
-  without its `computed` fields, and reading fills them in (H). This box
+  without its `computed` fields, and reading fills them in (H). A write
+  the schema refuses (an `ASSERT`, a `UNIQUE` index, `ON DELETE REJECT`)
+  comes back as an error naming the field and the rule, never a panic, so
+  the app can show it on the form: the email rule depends on it, since
+  SurrealDB refuses some addresses cet takes (ITHELL_DECISIONS, "What
+  building box 6 found" 9, decided 2026-12-08). This box
   brings in the `surrealdb` SDK (with its in-memory engine for tests),
   which is much heavier than `surrealdb-types`, so it may belong behind a
   feature.
