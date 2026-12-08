@@ -31,7 +31,7 @@ reference/   — surreal-table and surreal-table-macros, moved from apcsp
    model: no derive, no `#[facet(ithell::…)]`, no trait impl on it. A
    model carries attributes only from vocabulary crates that name no
    consumer: `cet` for what is true of the data anywhere, and
-   `cet-datastore` for what is true of it once stored (`unique`,
+   `cet-storage` for what is true of it once stored (`unique`,
    `readonly` and so on; ITHELL_DECISIONS AI, 2026-12-07). The rest is
    declared here (`models_stay_plain.md`).
 2. **No `cet` rule is redefined here.** `cet` says what is true of the
@@ -50,7 +50,7 @@ reference/   — surreal-table and surreal-table-macros, moved from apcsp
 - `STORAGE_DECISIONS.md` + `STORAGE_PLAN.md`: box 5 (`StorageSpec`,
   `Storage`) split into boxes of its own, 2026-12-07; all done.
 - Box 6 (the schema) is DECIDED (ITHELL_DECISIONS AB to AI) but waits on
-  cet-datastore (AI, a plan in cet) and `with_conversion::<T, R>` (AD).
+  cet-storage (AI, a plan in cet) and `with_conversion::<T, R>` (AD).
 
 ## How Todd works
 

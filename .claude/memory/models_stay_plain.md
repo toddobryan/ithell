@@ -1,13 +1,13 @@
 ---
 name: models-stay-plain
-description: "Todd 2026-11-25, REVISED 2026-12-07: no ithell::/formoxus:: (consumer-named) attributes on models; attributes only from vocabulary crates naming no consumer: cet, cet-datastore"
+description: "Todd 2026-11-25, REVISED 2026-12-07: no ithell::/formoxus:: (consumer-named) attributes on models; attributes only from vocabulary crates naming no consumer: cet, cet-storage"
 metadata:
   type: feedback
 ---
 
 **Revised 2026-12-07 (Todd, ITHELL_DECISIONS AI):** a model may need
 several cet-compatible vocabulary crates, one per kind of fact a dev
-declares. `cet` keeps what is true of data anywhere; `cet-datastore` holds
+declares. `cet` keeps what is true of data anywhere; `cet-storage` holds
 what is true only once stored (`unique`, `unique_together`, `readonly`,
 `computed`). Todd: readonly/computed matter to a form only because it edits
 stored objects. The line is now: no attribute namespace named for one

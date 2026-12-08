@@ -1,11 +1,20 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-07: box 5 COMMITTED (84542e6). Box 6 DECIDED (ITHELL AB-AI, uncommitted). Order: cet-datastore plan in cet (AI), with_conversion::<T,R> (AD, box 5 tests change), then box 6 tests"
+description: "HANDOFF. 2026-12-07: box 5 COMMITTED (84542e6). Box 6 DECIDED (ITHELL AB-AI, uncommitted). Order: cet-storage plan in cet (AI), with_conversion::<T,R> (AD, box 5 tests change), then box 6 tests"
 metadata:
   type: project
 ---
 
-## ▶ 2026-12-07 (box 6 decided): cet-datastore first
+## ▶ 2026-12-07 (cet-storage planned, in cet)
+
+Committed ithell 1417020 (box 6 decided). Todd asked why Either must be
+untagged: it needn't; tagged works today (any dev enum with data is
+external), untagged only buys a bare `string | int` column. Wrote
+cet/CET_STORAGE_DECISIONS.md + CET_STORAGE_PLAN.md (9 boxes; A deps, B reader
+`StorageDescriptor`, C pointer arms in cet), cet CLAUDE.md + cet memory, UNCOMMITTED
+in cet. Box 7 of that plan is ithell's TableSpec switch.
+
+## 2026-12-07 (box 6 decided): cet-storage first
 
 Committed+pushed box 5 as 84542e6. Proposed box 6's API; Todd: AB yes
 (asked whether TableSpec needs a Storage: no, schema() fills names in),
@@ -14,13 +23,13 @@ AC yes, AD a Rust type R instead of a SurrealQL string
 narrowed F, not-yet item 3), AE yes, AF 1 (literal types, nested
 constraints app-only), AG fine, AH yes incl. embedded SurrealDB (kv-mem
 dev-dep). Then Todd's idea: readonly/computed/unique/unique_together
-are storage-only -> new crate `cet-datastore` in cet's workspace (name
-his; devs `use cet_datastore as ds`). Rule 1 changed in CLAUDE.md and
+are storage-only -> new crate `cet-storage` in cet's workspace (name
+his; devs `use cet_storage as ds`). Rule 1 changed in CLAUDE.md and
 models_stay_plain. Verified: facet emits `ns::__attr!` as written and
 cet's grammar writes `Some("cet")` itself, so aliases work if
-cet-datastore writes `Some("cet_datastore")`. All written in
+cet-storage writes `Some("cet_storage")`. All written in
 ITHELL_DECISIONS AB-AI (+ T and "already decided" 2 marked REVISED) and
-ITHELL_PLAN box 6; UNCOMMITTED. NEXT: (1) a CET_DATASTORE plan pair in
+ITHELL_PLAN box 6; UNCOMMITTED. NEXT: (1) a CET_STORAGE plan pair in
 cet (Todd: "probably" its own plan, before box 6): move 4 keys + reader
 out of cet, update TableSpec's reads; (2) with_conversion::<T,R> tests
 (Todd: "Sure"); (3) SCHEMA_DECISIONS/PLAN + box 6 tests.

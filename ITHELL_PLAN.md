@@ -122,7 +122,7 @@ the order.
   DECIDED 2026-12-07 as `ITHELL_DECISIONS.md` AB to AI: `Storage::schema()`;
   `DEFAULT` waits (AG), so the trap above does too. Two things come first:
   `unique`, `unique_together`, `readonly` and `computed` move to
-  `cet-datastore`, a plan in cet (AI); and `with_conversion::<T, R>` (AD),
+  `cet-storage`, a plan in cet (AI); and `with_conversion::<T, R>` (AD),
   which changes box 5's tests.
 
 - [ ] **7.** **`table!`,** per decisions A and E: a function-like macro in

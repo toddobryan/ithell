@@ -52,7 +52,7 @@ rather than reopening them.
    `on_delete`, which is allowed only on a `Ref<T>`.
 
    **REVISED 2026-12-07 (AI): `unique`, `unique_together`, `readonly` and
-   `computed` move to a new crate, `cet-datastore`,** since they mean
+   `computed` move to a new crate, `cet-storage`,** since they mean
    something only for a stored model. The rest stays in `cet`.
 
    Ithell reads the model's half with cet's reader, which is built
@@ -747,12 +747,12 @@ that a map needs `FLEXIBLE`; and that a `u64` past `i64::MAX` (written as a
 decimal) is refused by `TYPE int`.
 
 **AI. `unique`, `unique_together`, `readonly` and `computed` move to
-`cet-datastore`. DECIDED (Todd, 2026-12-07).** Todd: `readonly` and
+`cet-storage`. DECIDED (Todd, 2026-12-07).** Todd: `readonly` and
 `computed` make sense only when a model is stored, and a form reads them
 only because it edits stored objects; a bare form has no use for them.
-So they leave `cet` for a new crate in cet's workspace, `cet-datastore`,
+So they leave `cet` for a new crate in cet's workspace, `cet-storage`,
 which names no consumer, so that formoxus can read it as well as Ithell
-(`#[facet(cet_datastore::unique)]`, or shorter after `use cet_datastore
+(`#[facet(cet_storage::unique)]`, or shorter after `use cet_storage
 as ds;`). `cet` keeps `Email`, `Password`, `Ref<T>`, `min`, `max`,
 `min_length`, `max_length`, `pattern`, `min_items`, `max_items`, `check`,
 `Constrained` and `#[cet::serde]`. This changes rule 1 (CLAUDE.md): a
@@ -760,9 +760,13 @@ model may carry attributes from vocabulary crates that name no consumer,
 never `ithell::` or `formoxus::`. A plan of its own in cet, done before
 box 6. Two traps: the alias works only because the grammar macro writes
 its namespace itself (cet's writes `Some("cet")`, whatever the dev
-typed), so `cet-datastore`'s must write `Some("cet_datastore")`; and
+typed), so `cet-storage`'s must write `Some("cet_storage")`; and
 `Descriptor` loses three flags and `of_struct`, which `TableSpec` reads
-today (`with_computed`, `with_index`).
+today (`with_computed`, `with_index`). Named the same day (cet's
+`CET_STORAGE_DECISIONS.md` A to C): the crate is `cet-storage` (first
+`cet-datastore`), it depends on `cet`, its reader is
+`cet_storage::StorageDescriptor`, and `cet::Descriptor` is renamed
+`cet::FieldDescriptor`, so `TableSpec` reads one of each.
 
 ### Not converted or enforced yet, from box 6
 
