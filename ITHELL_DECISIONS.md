@@ -67,6 +67,13 @@ rather than reopening them.
    `Descriptor::verify(shape)` refuses keys that compile but cannot all
    hold.
 
+   **Since AI was built (2026-12-07):** the reader is
+   `cet::FieldDescriptor::of(field)`, with `constraints` and `validator`
+   only. The flags are `cet_storage::StorageDescriptor::of(field)`'s
+   `unique`, `readonly` and `computed`; `unique_together` is
+   `StorageDescriptor::unique_together(shape)`; and each reader has its own
+   `verify(shape)`. `TableSpec` reads both.
+
 3. **Empty text is `None`, and Ithell enforces it** with an `ASSERT`
    (decision K-Q, point 4).
 
@@ -766,7 +773,12 @@ today (`with_computed`, `with_index`). Named the same day (cet's
 `CET_STORAGE_DECISIONS.md` A to C): the crate is `cet-storage` (first
 `cet-datastore`), it depends on `cet`, its reader is
 `cet_storage::StorageDescriptor`, and `cet::Descriptor` is renamed
-`cet::FieldDescriptor`, so `TableSpec` reads one of each.
+`cet::FieldDescriptor`, so `TableSpec` reads one of each. DONE 2026-12-07
+(cet's `CET_STORAGE_PLAN.md`, boxes 1 to 9). Changed while building:
+`StorageDescriptor::verify` also refuses a `unique_together` written twice,
+in any order (its decision D), and `TableSpec::new` now panics with
+`cet-storage`'s reason for a storage key written twice, as it did with
+`cet`'s for its own keys.
 
 ### Not converted or enforced yet, from box 6
 

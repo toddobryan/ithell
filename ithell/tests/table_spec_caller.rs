@@ -20,7 +20,7 @@ struct Timestamp(i64);
 struct Question {
     id: Ref<Question>,
     name: String,
-    #[facet(cet::computed)]
+    #[facet(cet_storage::computed)]
     created_at: Timestamp,
 }
 

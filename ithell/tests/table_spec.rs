@@ -20,7 +20,7 @@ use ithell::{OnDelete, TableSpec};
 // ----- Models ----------------------------------------------------------------
 
 /// A stand-in for chrono's `DateTime<Utc>`, which apcsp's computed fields
-/// are. `cet::computed` needs a `Default` to stand in until the database
+/// are. `cet_storage::computed` needs a `Default` to stand in until the database
 /// sets the value.
 #[derive(Facet, Clone, Debug, Default, PartialEq)]
 struct Timestamp(i64);
@@ -28,7 +28,7 @@ struct Timestamp(i64);
 #[derive(Facet, Clone, Debug, PartialEq)]
 struct Source {
     id: Ref<Source>,
-    #[facet(cet::unique)]
+    #[facet(cet_storage::unique)]
     name: String,
 }
 
@@ -53,12 +53,12 @@ enum QuestionData {
 #[derive(Facet, Clone, Debug, PartialEq)]
 struct Question {
     id: Ref<Question>,
-    #[facet(cet::unique)]
+    #[facet(cet_storage::unique)]
     slug: String,
     name: String,
     source: Ref<Source>,
     data: QuestionData,
-    #[facet(cet::readonly, cet::computed)]
+    #[facet(cet_storage::readonly, cet_storage::computed)]
     created_at: Timestamp,
 }
 
@@ -425,14 +425,14 @@ fn on_delete_refuses_an_enum_with_a_unit_variant() {
     let _ = TableSpec::<Links>::new().with_on_delete("with_unit", OnDelete::Reject);
 }
 
-// ----- `computed` (cet's flag, the declaration's expression) -----------------
+// ----- `computed` (cet-storage's flag, the declaration's expression) ---------
 
 /// Decision H's first trap: a field the database sets, such as apcsp's
-/// `time::now()` ones, is `computed` in cet's terms, and has to say so on
-/// the model.
+/// `time::now()` ones, is `computed` in cet-storage's terms, and has to say
+/// so on the model.
 #[test]
 #[should_panic(
-    expected = "`with_computed(\"name\", …)`: `Question`'s `name` is not `cet::computed`. A field the database sets must say so on the model: add `#[facet(cet::computed)]` to it"
+    expected = "`with_computed(\"name\", …)`: `Question`'s `name` is not `cet_storage::computed`. A field the database sets must say so on the model: add `#[facet(cet_storage::computed)]` to it"
 )]
 fn an_expression_on_a_field_that_is_not_computed_is_refused() {
     let _ = question().with_computed("name", "string::lowercase($this.slug)");
@@ -441,7 +441,7 @@ fn an_expression_on_a_field_that_is_not_computed_is_refused() {
 /// Only `.build()` can tell: the expression may come in any later call.
 #[test]
 #[should_panic(
-    expected = "`TableSpec<Question>`: `created_at` is `cet::computed`, so the database sets it, but no expression says how; add `with_computed(\"created_at\", …)`"
+    expected = "`TableSpec<Question>`: `created_at` is `cet_storage::computed`, so the database sets it, but no expression says how; add `with_computed(\"created_at\", …)`"
 )]
 fn a_computed_field_with_no_expression_is_refused_at_build() {
     let _ = TableSpec::<Question>::new().build();
@@ -452,7 +452,7 @@ fn a_computed_field_with_no_expression_is_refused_at_build() {
 /// surreal-table refused `index` and `unique` on one field too.
 #[test]
 #[should_panic(
-    expected = "`with_index(\"slug\")`: `Question`'s `slug` is `cet::unique`, which indexes it already"
+    expected = "`with_index(\"slug\")`: `Question`'s `slug` is `cet_storage::unique`, which indexes it already"
 )]
 fn an_index_on_a_unique_field_is_refused() {
     let _ = question().with_index("slug");
@@ -487,6 +487,42 @@ fn flexible_may_come_before_its_type() {
         .with_type("data", "object")
         .build();
     expect_that!(table.name(), eq("question"));
+}
+
+// ----- Keys on the model that cannot all hold ----------------------------
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Crossed {
+    id: Ref<Crossed>,
+    #[facet(cet::min = 9, cet::max = 1)]
+    seats: u8,
+}
+
+#[expect(
+    clippy::duplicated_attributes,
+    reason = "a key written twice is what `TableSpec` must refuse"
+)]
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Repeated {
+    id: Ref<Repeated>,
+    #[facet(cet_storage::unique, cet_storage::unique)]
+    slug: String,
+}
+
+/// `TableSpec` reads every field's `cet` keys, and passes on `cet`'s reason.
+#[test]
+#[should_panic(
+    expected = "`TableSpec<Crossed>`: `seats`: `cet::min = 9` is above `cet::max = 1`, so no value can satisfy both"
+)]
+fn cet_keys_that_cannot_all_hold_are_refused() {
+    let _ = TableSpec::<Crossed>::new();
+}
+
+/// And its `cet_storage` keys, with `cet-storage`'s reason.
+#[test]
+#[should_panic(expected = "`TableSpec<Repeated>`: `slug`: `cet_storage::unique` is written twice")]
+fn a_storage_key_written_twice_is_refused() {
+    let _ = TableSpec::<Repeated>::new();
 }
 
 // ----- Saying a thing twice ----------------------------------------------

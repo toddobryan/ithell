@@ -4,7 +4,8 @@
 use std::fmt;
 use std::marker::PhantomData;
 
-use cet::Descriptor;
+use cet::FieldDescriptor;
+use cet_storage::StorageDescriptor;
 use facet::{Def, Facet, Field, Shape, StructKind, StructType, Type, UserType};
 use heck::ToSnakeCase;
 
@@ -145,16 +146,16 @@ impl<M: Facet<'static>> TableSpec<M> {
     }
 
     /// How the database computes `field`, which the model marks
-    /// `cet::computed`, as a SurrealQL expression: `time::now()`, say.
+    /// `cet_storage::computed`, as a SurrealQL expression: `time::now()`, say.
     #[track_caller]
     pub fn with_computed(mut self, field: &str, expression: &str) -> Self {
         let call = Call::new("with_computed", field, true);
         let model = M::SHAPE;
         let spec = self.field(&call);
         assert!(
-            spec.descriptor.computed,
-            "{call}: `{model}`'s `{field}` is not `cet::computed`. A field the database \
-                 sets must say so on the model: add `#[facet(cet::computed)]` to it"
+            spec.storage.computed,
+            "{call}: `{model}`'s `{field}` is not `cet_storage::computed`. A field the database \
+                 sets must say so on the model: add `#[facet(cet_storage::computed)]` to it"
         );
         if spec.computed.is_some() {
             call.twice();
@@ -177,15 +178,15 @@ impl<M: Facet<'static>> TableSpec<M> {
         self
     }
 
-    /// Index `field`. A `cet::unique` field is indexed already.
+    /// Index `field`. A `cet_storage::unique` field is indexed already.
     #[track_caller]
     pub fn with_index(mut self, field: &str) -> Self {
         let call = Call::new("with_index", field, false);
         let model = M::SHAPE;
         let spec = self.field(&call);
         assert!(
-            !spec.descriptor.unique,
-            "{call}: `{model}`'s `{field}` is `cet::unique`, which indexes it already"
+            !spec.storage.unique,
+            "{call}: `{model}`'s `{field}` is `cet_storage::unique`, which indexes it already"
         );
         if spec.index {
             call.twice();
@@ -223,7 +224,7 @@ impl<M: Facet<'static>> TableSpec<M> {
     ///
     /// # Panics
     ///
-    /// If a `cet::computed` field has no [`with_computed`](Self::with_computed),
+    /// If a `cet_storage::computed` field has no [`with_computed`](Self::with_computed),
     /// or a [`with_flexible`](Self::with_flexible) field's type is not declared
     /// `object`.
     #[track_caller]
@@ -232,8 +233,8 @@ impl<M: Facet<'static>> TableSpec<M> {
         for spec in &self.fields {
             let name = spec.field.effective_name();
             assert!(
-                !spec.descriptor.computed || spec.computed.is_some(),
-                "`TableSpec<{model}>`: `{name}` is `cet::computed`, so the database sets \
+                !spec.storage.computed || spec.computed.is_some(),
+                "`TableSpec<{model}>`: `{name}` is `cet_storage::computed`, so the database sets \
                      it, but no expression says how; add `with_computed(\"{name}\", …)`"
             );
             assert!(
@@ -312,7 +313,11 @@ impl<M: Facet<'static>> Default for TableSpec<M> {
 pub(crate) struct FieldSpec {
     field: &'static Field,
     /// What the model says about it, read once from its `cet` keys.
-    descriptor: Descriptor,
+    #[expect(dead_code, reason = "read by the schema, `ITHELL_PLAN.md` box 6")]
+    descriptor: FieldDescriptor,
+    /// What the model says about storing it, read once from its
+    /// `cet_storage` keys.
+    storage: StorageDescriptor,
     surreal_type: Option<String>,
     flexible: bool,
     computed: Option<String>,
@@ -326,16 +331,22 @@ impl FieldSpec {
     ///
     /// # Panics
     ///
-    /// If its `cet` keys cannot all hold, with `cet`'s reason.
+    /// If its `cet` or `cet_storage` keys cannot all hold, with that crate's
+    /// reason.
     #[track_caller]
     fn new(model: &Shape, field: &'static Field) -> Self {
-        let descriptor = match Descriptor::of(field) {
+        let descriptor = match FieldDescriptor::of(field) {
             Ok(descriptor) => descriptor,
+            Err(error) => panic!("`TableSpec<{model}>`: {error}"),
+        };
+        let storage = match StorageDescriptor::of(field) {
+            Ok(storage) => storage,
             Err(error) => panic!("`TableSpec<{model}>`: {error}"),
         };
         Self {
             field,
             descriptor,
+            storage,
             surreal_type: None,
             flexible: false,
             computed: None,

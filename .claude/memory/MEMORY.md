@@ -3,7 +3,7 @@ Memory for the `ithell` repo, created 2026-12-05. The how-Todd-works notes were 
 **Index rule: one line per entry, under ~200 chars. Detail goes in the topic file, never here.**
 
 ## Start here / how Todd works
-- [**START HERE: next session**](next_session.md) — 2026-12-07: box 6 DECIDED (AB-AI); before it: cet-storage plan in cet, then with_conversion::<T,R>
+- [**START HERE: next session**](next_session.md) — 2026-12-07: box 6 DECIDED (AB-AI); cet-storage DONE + TableSpec switched; NEXT with_conversion::<T,R>, then box 6
 - [SurrealDB 4.0.2: DONE](surrealdb_4_upgrade.md) — ithell committed 39eca77, apcsp 2026-12-05; findings unchanged; apcsp leftovers (session-store patch) in apcsp memory
 - [User role](user_role.md) — Todd writes core library code; I write tests, plans, memory, investigate; he edits the same files concurrently — re-read first
 - [Todd owns the runtime](feedback_todd_owns_the_runtime.md) — plans give what, why, traps; no finished code unless he asks; tests ahead: NO implementation; docs + dev-facing messages are MINE

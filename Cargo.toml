@@ -75,3 +75,6 @@ surreal-table-macros = { path = "reference/surreal-table-macros" }
 # change to `cet` is seen here at once; the version is what a publish would
 # use. CI clones it to `../cet` (.github/workflows/ci.yml).
 cet = { path = "../cet/cet", version = "0.1.0" }
+# In the same repo as `cet`, so the same clone: the storage keys (`unique`,
+# `readonly`, `computed`, `unique_together`), ITHELL_DECISIONS.md AI.
+cet-storage = { path = "../cet/cet-storage", version = "0.1.0" }

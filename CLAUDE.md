@@ -50,7 +50,9 @@ reference/   — surreal-table and surreal-table-macros, moved from apcsp
 - `STORAGE_DECISIONS.md` + `STORAGE_PLAN.md`: box 5 (`StorageSpec`,
   `Storage`) split into boxes of its own, 2026-12-07; all done.
 - Box 6 (the schema) is DECIDED (ITHELL_DECISIONS AB to AI) but waits on
-  cet-storage (AI, a plan in cet) and `with_conversion::<T, R>` (AD).
+  `with_conversion::<T, R>` (AD). cet-storage (AI, a plan in cet) is done
+  (2026-12-07): `TableSpec` reads `cet::FieldDescriptor` and
+  `cet_storage::StorageDescriptor`.
 
 ## How Todd works
 

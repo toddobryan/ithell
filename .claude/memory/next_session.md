@@ -1,11 +1,23 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-07: box 5 COMMITTED (84542e6). Box 6 DECIDED (ITHELL AB-AI, uncommitted). Order: cet-storage plan in cet (AI), with_conversion::<T,R> (AD, box 5 tests change), then box 6 tests"
+description: "HANDOFF. 2026-12-07: cet-storage BUILT in cet and TableSpec switched to it (AI DONE). Box 6 DECIDED (AB-AI). NEXT: with_conversion::<T,R> (AD, box 5 tests change), then box 6 tests"
 metadata:
   type: project
 ---
 
-## ▶ 2026-12-07 (cet-storage planned, in cet)
+## ▶ 2026-12-07 (latest): cet-storage BUILT; ithell switched (AI done)
+
+Todd delegated cet's CET_STORAGE boxes 3-9 to Claude. cet: crate
+cet-storage built and pushed (70dd8c8, 36a36d6, e731963). ithell
+(CET_STORAGE box 7): cet-storage path dep (../cet/cet-storage, same CI
+clone), tests on cet_storage:: keys + 2 new (cet keys crossed, storage key
+twice: TableSpec::new panics with each crate's reason), TableSpec keeps a
+FieldDescriptor (dead until box 6) and reads flags from StorageDescriptor.
+just ci green, 191 tests. AI ticked in ITHELL_DECISIONS. NEXT here:
+with_conversion::<T,R> (AD), then box 6. unique_together for box 6:
+StorageDescriptor::unique_together(shape); verify refuses a repeated one.
+
+## 2026-12-07 (cet-storage planned, in cet)
 
 Committed ithell 1417020 (box 6 decided). Todd asked why Either must be
 untagged: it needn't; tagged works today (any dev enum with data is

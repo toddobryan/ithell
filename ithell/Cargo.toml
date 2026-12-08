@@ -14,8 +14,11 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-# The model's constraints (`Descriptor::of`) and `Ref<T>`.
+# The model's constraints (`FieldDescriptor::of`) and `Ref<T>`.
 cet = { workspace = true }
+# The model's storage keys (`StorageDescriptor`): `unique`, `readonly`,
+# `computed`, `unique_together`.
+cet-storage = { workspace = true }
 # The model's shape, and the walk between a model and a `Value` in each
 # direction (`Peek` to read, `Partial` to build).
 # With `chrono`: the walk knows chrono's datetimes, as SurrealDB does, which

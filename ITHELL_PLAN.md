@@ -103,8 +103,8 @@ the order.
   or read otherwise (`STORAGE_DECISIONS.md` E).
 
 - [ ] **6.** **The schema,** per decisions E and F: `DEFINE TABLE`,
-  `DEFINE FIELD` and `DEFINE INDEX` from the shape, cet's `Descriptor`s and
-  the declaration. A field's type comes from its Rust type (`option<…>` for
+  `DEFINE FIELD` and `DEFINE INDEX` from the shape, cet's `FieldDescriptor`,
+  cet-storage's `StorageDescriptor` and the declaration. A field's type comes from its Rust type (`option<…>` for
   an `Option`, `record<question>` for a `Ref<Question>`) unless the
   declaration replaces it. cet's constraints become `ASSERT`s, all but
   `pattern` and `check`; `unique` and `unique_together` become `UNIQUE`
@@ -122,8 +122,8 @@ the order.
   DECIDED 2026-12-07 as `ITHELL_DECISIONS.md` AB to AI: `Storage::schema()`;
   `DEFAULT` waits (AG), so the trap above does too. Two things come first:
   `unique`, `unique_together`, `readonly` and `computed` move to
-  `cet-storage`, a plan in cet (AI); and `with_conversion::<T, R>` (AD),
-  which changes box 5's tests.
+  `cet-storage`, a plan in cet (AI), DONE 2026-12-07; and
+  `with_conversion::<T, R>` (AD), which changes box 5's tests.
 
 - [ ] **7.** **`table!`,** per decisions A and E: a function-like macro in
   the storage crate, written beside the model's crate rather than in it,
