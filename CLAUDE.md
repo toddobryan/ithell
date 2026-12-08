@@ -44,6 +44,8 @@ reference/   — surreal-table and surreal-table-macros, moved from apcsp
 - `ITHELL_PLAN.md`: the work, as one list of boxes: cet's `Ref<T>` and
   representation macro, then Ithell itself, then apcsp's move onto it, then
   deleting `reference/`. Boxes 1 to 4 done (2026-12-06).
+- `STORAGE_DECISIONS.md` + `STORAGE_PLAN.md`: box 5 (`StorageSpec`,
+  `Storage`) split into boxes of its own, 2026-12-07.
 
 ## How Todd works
 

@@ -92,6 +92,7 @@ fn collections() -> Collections {
 
 #[derive(Facet, SurrealValue, Clone, Debug, PartialEq)]
 struct Wrappers {
+    #[expect(clippy::box_collection, reason = "a `Box` is what is being tested")]
     boxed: Box<String>,
     shared: Arc<String>,
     counted: Rc<String>,
@@ -103,13 +104,8 @@ struct Wrappers {
 struct Markdown(String);
 
 #[derive(Facet, SurrealValue, Clone, Debug, PartialEq)]
-struct Pair(String, u32);
-
-#[derive(Facet, SurrealValue, Clone, Debug, PartialEq)]
-struct Tuples {
+struct Newtypes {
     markdown: Markdown,
-    pair: Pair,
-    tuple: (String, u32),
 }
 
 #[derive(Facet, SurrealValue, Clone, Debug, PartialEq)]
@@ -149,7 +145,6 @@ enum Magnet {
 enum External {
     Unit,
     New(String),
-    Tup(u8, u8),
     Named { x: u32 },
 }
 
@@ -163,14 +158,15 @@ enum Adjacent {
     Named { x: u32 },
 }
 
+/// Untagged with only unit variants: as `Magnet`, each is its name. With
+/// data, untagged is refused (`storage_spec.rs`).
 #[derive(Facet, SurrealValue, Clone, Debug, PartialEq)]
 #[facet(untagged)]
 #[surreal(untagged)]
 #[repr(u8)]
 enum Untagged {
-    Unit,
-    New(String),
-    Named { x: u32 },
+    Yes,
+    No,
 }
 
 /// apcsp's `AssignmentLatePolicy`.
@@ -323,6 +319,7 @@ fn storage() -> Storage {
 
 /// The walk writes `model` as the oracle does, and reads the oracle's
 /// `Value` back as `model`.
+#[expect(clippy::needless_pass_by_value, reason = "reads better at the call")]
 fn agrees_with_the_oracle<T>(model: T)
 where
     T: Facet<'static> + SurrealValue + Clone + Debug + PartialEq,
@@ -365,12 +362,12 @@ fn pointers_are_written_as_what_they_hold() {
     });
 }
 
+/// A struct with one unnamed field. With two or more, or a tuple, it is
+/// refused (`storage_spec.rs`).
 #[gtest]
-fn newtypes_and_tuples_are_written_as_the_oracle_writes_them() {
-    agrees_with_the_oracle(Tuples {
+fn a_newtype_is_written_as_the_oracle_writes_it() {
+    agrees_with_the_oracle(Newtypes {
         markdown: Markdown("**hi**".to_string()),
-        pair: Pair("p".to_string(), 1),
-        tuple: ("t".to_string(), 2),
     });
 }
 
@@ -394,16 +391,16 @@ fn a_unit_only_enum_is_written_as_its_variants_name() {
 #[gtest]
 fn every_enum_representation_is_written_as_the_oracle_writes_it() {
     let enums = [
-        (External::Unit, Adjacent::Unit, Untagged::Unit),
+        (External::Unit, Adjacent::Unit, Untagged::Yes),
         (
             External::New("n".to_string()),
             Adjacent::New("n".to_string()),
-            Untagged::New("n".to_string()),
+            Untagged::No,
         ),
         (
             External::Named { x: 1 },
             Adjacent::Named { x: 1 },
-            Untagged::Named { x: 1 },
+            Untagged::Yes,
         ),
     ];
     let internals = [
@@ -422,7 +419,6 @@ fn every_enum_representation_is_written_as_the_oracle_writes_it() {
             internal,
         });
     }
-    agrees_with_the_oracle(External::Tup(1, 2));
 }
 
 /// The names come from facet: `rename_all` on the variants, `rename` on a
@@ -696,6 +692,40 @@ fn a_wrong_kind_in_a_list_is_refused_at_its_index() {
     );
 }
 
+/// A map entry is `["key"]`, the key quoted as Rust would.
+#[gtest]
+fn a_wrong_kind_in_a_map_is_refused_at_its_key() {
+    let Value::Object(mut whole) = collections().into_value() else {
+        panic!("not an object")
+    };
+    whole.insert(
+        "dict".to_string(),
+        Value::Object(object! { k: "x".to_string() }),
+    );
+    expect_that!(
+        storage().from_value::<Collections>(Value::Object(whole)),
+        err(displays_as(eq(
+            "`Collections.dict[\"k\"]`: expected a number, found a string"
+        )))
+    );
+}
+
+/// A variant is a `$` segment, as in formoxus's paths, named as the dev
+/// wrote it in Rust, not as `rename_all` stores it.
+#[gtest]
+fn a_wrong_kind_inside_a_variant_is_refused_at_its_path() {
+    let value = Value::Object(object! {
+        "type": "accept_with_penalty".to_string(),
+        deduction_percent: "ten".to_string(),
+    });
+    expect_that!(
+        storage().from_value::<Internal>(value),
+        err(displays_as(eq(
+            "`Internal.$AcceptWithPenalty.deduction_percent`: expected a number, found a string"
+        )))
+    );
+}
+
 #[gtest]
 fn a_number_too_big_for_its_field_is_refused() {
     let Value::Object(mut whole) = scalars().into_value() else {
@@ -728,11 +758,16 @@ fn a_datetime_read_from_text_is_refused() {
 }
 
 #[gtest]
-fn a_tuple_of_the_wrong_length_is_refused() {
-    let value = Value::Array(array!["p".to_string(), 1, 2]);
+fn an_array_of_the_wrong_length_is_refused() {
+    let Value::Object(mut whole) = collections().into_value() else {
+        panic!("not an object")
+    };
+    whole.insert("fixed".to_string(), Value::Array(array![5, 6]));
     expect_that!(
-        storage().from_value::<Pair>(value),
-        err(displays_as(eq("`Pair`: expected 2 items, found 3")))
+        storage().from_value::<Collections>(Value::Object(whole)),
+        err(displays_as(eq(
+            "`Collections.fixed`: expected 3 items, found 2"
+        )))
     );
 }
 
@@ -793,16 +828,6 @@ fn an_internally_tagged_enum_needs_its_tag() {
         storage().from_value::<Internal>(value),
         err(displays_as(eq(
             "`Internal`: no `type`, which says which variant of `Internal` it is"
-        )))
-    );
-}
-
-#[gtest]
-fn an_untagged_value_that_matches_no_variant_is_refused() {
-    expect_that!(
-        storage().from_value::<Untagged>(Value::from_t(3)),
-        err(displays_as(eq(
-            "`Untagged`: matches no variant of `Untagged`"
         )))
     );
 }

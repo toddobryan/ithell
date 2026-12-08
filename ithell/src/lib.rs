@@ -12,6 +12,8 @@
 //! design and `ITHELL_PLAN.md` the work. It replaces apcsp-dioxus's
 //! `surreal-table`, whose code is in `reference/` until then.
 
-mod table_spec;
+mod storage;
+mod table;
 
-pub use table_spec::{OnDelete, Table, TableSpec};
+pub use storage::{ReadError, Storage, StorageSpec, WriteError};
+pub use table::{OnDelete, Table, TableSpec};

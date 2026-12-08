@@ -1,11 +1,109 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-07: boxes 1-4 DONE. Box 5 API DECIDED (T-AA), tests WRITTEN + COMMITTED (storage.rs 42, storage_spec.rs 14); just ci RED until Storage exists; who writes Storage is OPEN"
+description: "HANDOFF. 2026-12-07: STORAGE_PLAN boxes 1-10 DONE and COMMITTED, just ci green; left: box 11 (docs), box 12 (handoff, tick ITHELL box 5); messages A-D await Todd"
 metadata:
   type: project
 ---
 
-## ▶ 2026-12-07: box 5 tests COMMITTED; who writes Storage is OPEN
+## ▶ 2026-12-07 (committed): boxes 1-10 pushed, `just ci` green
+
+Todd fixed his 3 clippy warnings; I rustfmt'd storage.rs (whitespace
+only, the hook needs it) and added `.vscode/settings.json` (copied from
+formoxus: rust-analyzer runs clippy on all targets, so pedantic warnings
+reach the Problems view). `just ci` green (186 tests). Todd: "Commit and
+push" -> committed and pushed. NEXT (mine): STORAGE_PLAN box 11 (rustdoc
+on public items, lib.rs crate doc still says only TableSpec exists, a
+doctest on StorageSpec), then box 12 (ci, tick ITHELL_PLAN box 5,
+handoff); box 13 is a second commit. STILL UNAPPROVED by Todd: my
+messages/choices A-D in the entry below. After box 5: ITHELL_PLAN box 6.
+
+## 2026-12-07 (end): the walk is written, 70 tests green
+
+Todd wrote the builder (StorageSpec/Storage/Conversion, Table wraps
+TableEntry, table_spec.rs renamed table.rs), then: "Go ahead and write
+Storage::to_value and Storage::from_value" (one-time delegation, like
+TableSpec). I wrote ithell/src/storage/{path,problem,kind,check,write,
+read}.rs, to_value/from_value/check_unseen in storage.rs, fixed his line
+40 (read closure set a Result; needs `move`; write closure needs
+Peek<'m,'static>), made with_table/with_conversion return Self, made
+TableEntry name/schemafull + ref_target pub(crate). Wired the check into
+.build() to test it, restored his, then he said "Leave your version", so
+it is back in. Unapproved messages I added: What::Bug ("… (a bug in
+ithell, not in your code; please report it)"), external enum object with
+!= 1 key, a leaf the oracle refuses that is not a number; internally
+tagged enum with a one-value variant = Unsupported. LEFT: clippy in his
+code (Default for StorageSpec, if-panic -> assert, Debug missing fields)
+and his storage.rs not rustfmt'd; boxes 11-13 (docs, just ci, commit).
+
+## 2026-12-07 (final): F, G, H decided; ready for Todd's box 4
+
+Todd: refuse untagged enums with data (F), refuse tuples / tuple structs
+of 2+ / tuple variants of 2+ (G: "anything that can be written as a tuple
+can be more clearly written as a struct"), Rust names for fields AND
+variants in paths (H, `Renamed.title`). Unit-only untagged kept = names
+(my call, said so). Tests reworked: storage.rs 43, storage_spec.rs 27
+(4 new refusal tests + unit-only untagged builds); messages for the new
+refusals are mine, not yet approved by Todd. Docs updated: ITHELL U, V
+(table rows + exceptions paragraph), Z; STORAGE_DECISIONS F/G/H; PLAN
+box 3 ticked, box 10 shrunk. Everything since 63c9cd9 UNCOMMITTED. NEXT:
+Todd writes STORAGE_PLAN boxes 4-10; I do 11-12.
+
+## 2026-12-07 (latest+1): H decided, F/G reframed
+
+H DECIDED: variants in paths by RUST name (`$AcceptWithPenalty`); applied
+to the test, ITHELL Z, STORAGE_DECISIONS H + trap 5 (select_variant_named
+matches the STORED name; both names used side by side). ASKED: fields too
+(`Renamed.title` vs approved `Renamed.label`)? F: formoxus has NO unsafe
+(lint deny, not forbid); it allocs Partial::alloc::<T>() for the whole
+model and writes from its node tree, where the variant is already chosen
+(the user picked it), so it never guesses. Same split works here (dry run
+first). Offered: refuse untagged enums with data, like tuples, and F
+vanishes. G: Todd inclined to refuse tuples. surreal-table refused tuple
+structs only as TABLES; as fields SurrealValue handled tuples (array;
+SurrealQL types them as literal `[string, int]`). apcsp uses none (only
+newtypes). Proposed: refuse tuples, tuple structs and tuple variants of 2+,
+keep one-field forms; awaiting yes before rewriting tests.
+
+## 2026-12-07 (latest): STORAGE_DECISIONS.md + STORAGE_PLAN.md
+
+Todd: A yes (formoxus path spelling), B messages fine, C got it; asked
+for STORAGE_DECISIONS/PLAN and which fields Storage/StorageSpec hold.
+Done, UNCOMMITTED: the two files (decisions A-H, 13 boxes; 1-2 ticked),
+ITHELL Z records the spelling (stored names, `$variant`, `["k"]`),
+ITHELL_PLAN box 5 + CLAUDE.md point at them, +4 path tests (storage.rs
+44, storage_spec.rs 22). FOUND: `unsafe_code = "forbid"` means no safe
+Partial from a bare shape (alloc_shape, TypePlanCore::from_shape,
+set_shape all unsafe), so untagged enums can't be read by trying
+variants as V says: decision F OPEN (recommended: one read walk generic
+over a sink trait, Partial or dry run). G OPEN: tuple part paths
+(recommended `Pair[1]`, `$New`, `$Tup[1]`). H (variant by stored name)
+pinned, Todd to confirm. NEXT: Todd answers F/G, writes boxes 4-10.
+
+## 2026-12-07 (later): Todd writes Storage; flatten/skip refused
+
+Todd approved the 11 messages and is WRITING StorageSpec/Storage himself
+from my outline (in chat: one classify-a-shape fn shared by check, write
+and read; leaves via the oracle's own SurrealValue impls; traps: Cow<str>
+is a Pointer to unsized str, Partial consumes self so untagged needs a
+throwaway Partial, Ref's `_data` PhantomData may need set_default, check
+needs a visited set, messages with/without colon after the path). He has
+started (lib.rs exports storage::{ReadError, Storage, StorageSpec,
+WriteError}); do not touch src/.
+
+Answers: B yes: refuse facet flatten + all skips at .build(); I added 6
+tests to storage_spec.rs (now 20) + recorded in DECISIONS U and the
+not-yet list item 10; UNCOMMITTED. Trap told: `skip` sets both
+skip_serializing and skip_deserializing flags, check FieldFlags::SKIP
+first. C: I had claimed the oracle writes Number::I8 etc.; WRONG, the
+sized-int impls write Int (Decimal past i64), so V was already right; no
+edit made. A OPEN: Todd asked whether to pull formoxus's path types into
+cet for ithell + formoxus to share. My answer: not now (formoxus's
+ModelPath uses Rust field names + a proc macro, NodePath has form-only
+identity keys; ithell's error paths use stored names and are display-only);
+adopt formoxus's spelling (`[]`, `[i]`, `$Variant`) so a later move to cet
+changes no message. Waiting on his answer before pinning enum/map paths.
+
+## 2026-12-07: box 5 tests COMMITTED; who writes Storage is OPEN
 
 I reported box 5 (tests, the not-yet list, both snags, 11 messages to
 review) and asked A (commit?) and B (Todd writes Storage, or I?). Todd,

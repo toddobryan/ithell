@@ -100,6 +100,136 @@ struct Tree {
 }
 
 #[derive(Facet, Clone, Debug, PartialEq)]
+struct Inner {
+    a: u32,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Flat {
+    id: Ref<Flat>,
+    #[facet(flatten)]
+    inner: Inner,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Skipped {
+    id: Ref<Skipped>,
+    #[facet(skip)]
+    cache: String,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct SkippedWriting {
+    id: Ref<SkippedWriting>,
+    #[facet(skip_serializing)]
+    cache: String,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct SkippedReading {
+    id: Ref<SkippedReading>,
+    #[facet(skip_deserializing)]
+    cache: String,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct SkippedIf {
+    id: Ref<SkippedIf>,
+    #[facet(skip_serializing_if = Option::is_none)]
+    note: Option<String>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Cached {
+    #[facet(skip)]
+    cache: String,
+}
+
+/// The attribute deep inside a model, as `Deep`'s `u128` is.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Nested {
+    id: Ref<Nested>,
+    items: Vec<Cached>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[repr(u8)]
+enum Size {
+    Small,
+    Big { n: u128 },
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Parcel {
+    id: Ref<Parcel>,
+    size: Size,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Lookup {
+    id: Ref<Lookup>,
+    by_name: HashMap<String, Item>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct WithTuple {
+    id: Ref<WithTuple>,
+    point: (u32, u32),
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Point(u32, u32);
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct WithTupleStruct {
+    id: Ref<WithTupleStruct>,
+    point: Point,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[repr(u8)]
+enum Shape {
+    Dot,
+    Line(u32, u32),
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct WithTupleVariant {
+    id: Ref<WithTupleVariant>,
+    shape: Shape,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[facet(untagged)]
+#[repr(u8)]
+enum Loose {
+    Nothing,
+    Text(String),
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct WithUntagged {
+    id: Ref<WithUntagged>,
+    value: Loose,
+}
+
+/// Untagged with only unit variants is stored as each variant's name, as
+/// with no attribute, so it is not refused.
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[facet(untagged)]
+#[repr(u8)]
+enum Answer {
+    Yes,
+    No,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct WithUntaggedUnits {
+    id: Ref<WithUntaggedUnits>,
+    answer: Answer,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
 #[repr(u8)]
 enum Language {
     English,
@@ -110,6 +240,10 @@ fn language_to_value(_: &Language) -> Value {
     Value::String("en".to_string())
 }
 
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "a conversion's read must return a `Result`"
+)]
 fn language_from_value(_: Value) -> Result<Language, String> {
     Ok(Language::English)
 }
@@ -175,6 +309,17 @@ fn a_recursive_model_is_checked_and_builds() {
     expect_that!(storage.from_value::<Tree>(value), ok(eq(&tree)));
 }
 
+#[gtest]
+fn an_untagged_enum_of_unit_variants_builds() {
+    let storage = StorageSpec::new()
+        .with_table(TableSpec::<WithUntaggedUnits>::new().build())
+        .build();
+    expect_that!(
+        storage.to_value(&Answer::No),
+        ok(eq(&Value::String("No".to_string())))
+    );
+}
+
 // ----- What it refuses -----------------------------------------------------
 
 #[test]
@@ -199,13 +344,38 @@ fn a_type_deep_inside_a_model_is_refused_at_its_path() {
         .build();
 }
 
-/// The path is in facet's names, the stored ones.
+/// A variant is a `$` segment, as in formoxus's paths.
 #[test]
 #[should_panic(
-    expected = "`StorageSpec`: `Renamed.label` has type `u128`, which ithell cannot convert; \
+    expected = "`StorageSpec`: `Parcel.size.$Big.n` has type `u128`, which ithell cannot convert; \
                 register a conversion for it with `with_conversion::<u128>(…)`"
 )]
-fn a_path_names_a_renamed_field_by_its_rename() {
+fn a_type_inside_a_variant_is_refused_at_its_path() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<Parcel>::new().build())
+        .build();
+}
+
+/// Any entry of a map is `[]`, as any item of a list is.
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `Lookup.by_name[].big` has type `u128`, which ithell cannot \
+                convert; register a conversion for it with `with_conversion::<u128>(…)`"
+)]
+fn a_type_inside_a_map_is_refused_at_its_path() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<Lookup>::new().build())
+        .build();
+}
+
+/// The path names a field as the dev wrote it in Rust, not as `rename`
+/// stores it.
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `Renamed.title` has type `u128`, which ithell cannot convert; \
+                register a conversion for it with `with_conversion::<u128>(…)`"
+)]
+fn a_path_names_a_renamed_field_by_its_rust_name() {
     let _ = StorageSpec::new()
         .with_table(TableSpec::<Renamed>::new().build())
         .build();
@@ -267,6 +437,128 @@ fn an_enum_of_refs_with_two_variants_to_one_table_is_refused() {
     let _ = StorageSpec::new()
         .with_table(TableSpec::<Twin>::new().build())
         .with_table(TableSpec::<Source>::new().build())
+        .build();
+}
+
+/// Not handled yet (the list after decision AA), so refused rather than
+/// written as a nested object.
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `Flat.inner` is `#[facet(flatten)]`, which ithell does not handle \
+                yet; without it, `inner` is stored as an object of its own"
+)]
+fn a_flattened_field_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<Flat>::new().build())
+        .build();
+}
+
+/// Ithell writes and reads every field, so a skipped one would be stored
+/// anyway, or read back from nothing.
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `Skipped.cache` is `#[facet(skip)]`, which ithell does not handle \
+                yet; it stores every field of a model"
+)]
+fn a_skipped_field_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<Skipped>::new().build())
+        .build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `SkippedWriting.cache` is `#[facet(skip_serializing)]`, which \
+                ithell does not handle yet; it stores every field of a model"
+)]
+fn a_field_skipped_when_written_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<SkippedWriting>::new().build())
+        .build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `SkippedReading.cache` is `#[facet(skip_deserializing)]`, which \
+                ithell does not handle yet; it stores every field of a model"
+)]
+fn a_field_skipped_when_read_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<SkippedReading>::new().build())
+        .build();
+}
+
+/// `None` is written as `NONE` with its key (decision V), not left out.
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `SkippedIf.note` is `#[facet(skip_serializing_if = …)]`, which \
+                ithell does not handle yet; it stores every field of a model"
+)]
+fn a_field_skipped_by_a_condition_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<SkippedIf>::new().build())
+        .build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `Nested.items[].cache` is `#[facet(skip)]`, which ithell does not \
+                handle yet; it stores every field of a model"
+)]
+fn a_skipped_field_deep_inside_a_model_is_refused_at_its_path() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<Nested>::new().build())
+        .build();
+}
+
+/// Anything written as a tuple is clearer as a struct with named fields
+/// (Todd, 2026-12-07).
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `WithTuple.point` has type `(u32, u32)`, a tuple, which ithell \
+                does not store; use a struct with named fields instead"
+)]
+fn a_tuple_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<WithTuple>::new().build())
+        .build();
+}
+
+/// One unnamed field (`Markdown(String)`) is stored as what it holds; two
+/// or more are refused.
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `WithTupleStruct.point` has type `Point`, a struct with unnamed \
+                fields, which ithell does not store; name its fields instead"
+)]
+fn a_tuple_struct_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<WithTupleStruct>::new().build())
+        .build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `WithTupleVariant.shape.$Line` holds 2 unnamed values, which \
+                ithell does not store; name them instead, as `Line { … }`"
+)]
+fn a_tuple_variant_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<WithTupleVariant>::new().build())
+        .build();
+}
+
+/// An untagged value says nothing of which variant it is, so reading one
+/// back would mean guessing.
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `WithUntagged.value` has type `Loose`, which is \
+                `#[facet(untagged)]` and has a variant holding data, `Text`, so ithell could not \
+                tell its variants apart when reading; use `#[facet(tag = \"…\")]` instead"
+)]
+fn an_untagged_enum_with_data_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<WithUntagged>::new().build())
         .build();
 }
 

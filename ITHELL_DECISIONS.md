@@ -519,9 +519,13 @@ table's model, nested types included, and refuses, with the path and the
 fix: a type the walk cannot convert and no conversion covers; a
 `cet::Password` (W); a `Ref<T>` whose `T` has no table; a map whose keys
 are not `String`; an enum of `Ref`s with two variants to the same table,
-which a record could not tell apart; two tables with one name, or one
-model; and a conversion registered twice. Conversions and tables may come
-in any order, which is why it waits for `.build()`. A type that is no
+which a record could not tell apart; a field marked `#[facet(flatten)]` or
+any of facet's `skip` attributes, which the walk does not handle yet and
+would otherwise write wrong without a word (Todd, 2026-12-07); a tuple, a
+struct with two or more unnamed fields, or a variant holding two or more
+unnamed values, and an untagged enum with a variant holding data (V's
+exceptions); two tables with one name, or one model; and a conversion
+registered twice. Conversions and tables may come in any order, which is why it waits for `.build()`. A type that is no
 table's model, given straight to `to_value` or `from_value`, is checked
 there and gives a `WriteError` or `ReadError`.
 
@@ -543,14 +547,15 @@ this is what that trait and its derive handle, as the oracle writes it:
 | `Box`, `Arc`, `Rc`, `Cow` | what they hold |
 | a struct with named fields | `Object`, by facet names |
 | a one-field tuple struct (`Markdown(String)`) | what it holds |
-| a tuple, a tuple struct of two or more | `Array` |
+| a tuple, a tuple struct of two or more | refused (below) |
 | `chrono::DateTime<Utc>`, `NaiveDate`, `NaiveTime`, `NaiveDateTime` | `Datetime`, `Date`, `Time`, `Timestamp` |
 | `cet::Email` | `String` |
 | `cet::Ref<T>` | `RecordId`, `T`'s table and the key |
 | an enum of `Ref`s (S) | the bare `RecordId`, read back by its table |
 | an enum, no attribute | `{ Unit: {} }`, `{ New: v }`, `{ Tup: [..] }`, `{ Named: {..} }` |
 | `tag` and `content` | `{ t: "Unit", c: {} }`, `{ t: "New", c: v }` |
-| `untagged` | `"Unit"` (its name), `v`, `{..}`; read back by trying each variant in order |
+| `untagged`, unit variants only | `"Unit"` (its name), as with no attribute |
+| `untagged`, a variant with data | refused (below) |
 | `tag` alone | `{ type: "Unit" }`, `{ type: "Named", ..fields }` |
 | a registered type (`Language`) | its conversion |
 
@@ -558,6 +563,18 @@ Variant and field names are facet's, after `rename` and `rename_all`. One
 difference from the oracle, on purpose (finding 4): an enum whose variants
 are all unit variants, with no attribute, is written as the variant's name,
 as serde writes it; apcsp gets the same from `#[surreal(untagged)]` today.
+
+Two things surreal-table handled are refused instead (Todd, 2026-12-07),
+since apcsp's models use neither. **Tuples**, a struct with two or more
+unnamed fields, and a variant holding two or more unnamed values: "anything
+that can be written as a tuple can be more clearly written as a
+struct/object with named fields." A struct with one unnamed field
+(`Markdown(String)`) and a variant holding one value are kept. **An
+untagged enum with a variant holding data:** its stored value does not say
+which variant it is, so reading one back means trying each variant in turn,
+and facet-reflect cannot back out of a failed try without `unsafe`, which
+the workspace forbids (`STORAGE_DECISIONS.md` F). An untagged enum of unit
+variants only is stored as each variant's name, as with no attribute.
 
 A table model's own id with an empty key is left out of the object, so
 the database makes one (B); an empty key in any other `Ref` is a
@@ -586,6 +603,19 @@ from the type down: `` `Question.data.answer_choices[2].text`: expected a
 string, found a number ``. A panic at `.build()` uses `[]` for any item,
 since it names a type, not a value.
 
+Spelled as formoxus spells a model path (Todd, 2026-12-07), so that if
+paths later move into cet for both crates to share, no message changes:
+`.name` for a field, `[2]` for an item by its place, `["k"]` for a map
+entry (the key quoted as Rust would), `[]` for any item or entry at
+`.build()`, and `$Name` for a variant. Fields and variants are named as
+they are written in Rust, as formoxus names them, not after `rename` or
+`rename_all` (`` `Renamed.title` ``,
+`` `Internal.$AcceptWithPenalty.deduction_percent` ``; Todd, 2026-12-07:
+"that's what devs will be looking at in the code. The renames really
+only matter if you're looking in the db"). Only a key the model does not
+have is shown as stored (`` `Source.nmae` ``), since it has no Rust name.
+Tuples are refused (V), so a tuple's parts need no spelling.
+
 **AA. The oracle check. DECIDED** (decision K). A test model that can
 derive both `Facet` and `SurrealValue` is converted both ways, and the two
 `Value`s must be equal; a difference is one a test states on purpose.
@@ -611,7 +641,11 @@ needs one:
    impl for them, so no model can hold one (found writing the tests).
 10. The derive's `flatten`, `default` and per-variant `value` attributes.
    `value` was apcsp's way to write `Magnet` as a string, which finding 4
-   makes unneeded.
+   makes unneeded. facet's own `flatten` and `skip` attributes
+   (`skip`, `skip_serializing`, `skip_deserializing`,
+   `skip_serializing_if`) are refused by `.build()` until then (U), since
+   the walk would write a flattened field as a nested object and a skipped
+   one anyway.
 
 Not waiting, never converted: `SerdeWrapper<T>`, the serde route J's
 finding 5 rules out; and SurrealDB's own types (`Value`, `RecordId`,

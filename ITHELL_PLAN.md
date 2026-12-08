@@ -76,7 +76,8 @@ the order.
 
 - [ ] **5.** **Model to `Value` and back,** per decision D, and its API
   per T to AA (agreed 2026-12-06; tests written by Claude, ahead of the
-  code: `ithell/tests/storage.rs` and `storage_spec.rs`). What it does not
+  code: `ithell/tests/storage.rs` and `storage_spec.rs`). Built in the boxes of
+  `STORAGE_PLAN.md`, with its reasons in `STORAGE_DECISIONS.md` (2026-12-07). What it does not
   convert yet is listed after AA. The original scope: one walk over
   the shape in each direction. It covers what apcsp's models hold: structs,
   `Option`, `Vec` and sets, text, numbers, `bool`, chrono datetimes,

@@ -243,11 +243,14 @@ impl<M: Facet<'static>> TableSpec<M> {
             );
         }
         Table {
-            name: self
-                .name
-                .unwrap_or_else(|| model.type_identifier.to_snake_case()),
-            schemafull: self.schemafull,
-            fields: self.fields,
+            entry: TableEntry {
+                model,
+                name: self
+                    .name
+                    .unwrap_or_else(|| model.type_identifier.to_snake_case()),
+                schemafull: self.schemafull,
+                fields: self.fields,
+            },
             _model: PhantomData,
         }
     }
@@ -343,21 +346,26 @@ impl FieldSpec {
     }
 }
 
+#[derive(Debug)]
+pub(crate) struct TableEntry {
+    pub(crate) model: &'static Shape,
+    pub(crate) name: String,
+    pub(crate) schemafull: bool,
+    #[expect(dead_code, reason = "read by the schema, `ITHELL_PLAN.md` box 6")]
+    fields: Vec<FieldSpec>,
+}
+
 /// A finished table for the model `M`, from [`TableSpec::build`].
 #[derive(Debug)]
 pub struct Table<M> {
-    name: String,
-    #[expect(dead_code, reason = "read by the schema, `ITHELL_PLAN.md` box 6")]
-    schemafull: bool,
-    #[expect(dead_code, reason = "read by the schema, `ITHELL_PLAN.md` box 6")]
-    fields: Vec<FieldSpec>,
+    pub(crate) entry: TableEntry,
     _model: PhantomData<fn() -> M>,
 }
 
 impl<M> Table<M> {
     /// The table's name in SurrealDB.
     pub fn name(&self) -> &str {
-        &self.name
+        &self.entry.name
     }
 }
 
@@ -410,7 +418,7 @@ impl fmt::Display for Call<'_> {
 ///
 /// A `Ref` is known by its declaration (`decl_id`, the same for every `T`
 /// within a build), not by its name: any crate can have a type called `Ref`.
-fn ref_target(shape: &Shape) -> Option<&'static Shape> {
+pub(crate) fn ref_target(shape: &Shape) -> Option<&'static Shape> {
     (shape.decl_id == <cet::Ref<()>>::SHAPE.decl_id).then(|| shape.type_params[0].shape)
 }
 
