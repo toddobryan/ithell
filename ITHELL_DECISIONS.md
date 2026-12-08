@@ -51,6 +51,10 @@ rather than reopening them.
    expressions (including a `computed` field's), indexes, renames, and
    `on_delete`, which is allowed only on a `Ref<T>`.
 
+   **REVISED 2026-12-07 (AI): `unique`, `unique_together`, `readonly` and
+   `computed` move to a new crate, `cet-datastore`,** since they mean
+   something only for a stored model. The rest stays in `cet`.
+
    Ithell reads the model's half with cet's reader, which is built
    (MODEL_CONSTRAINTS_PLAN decision N). `cet::Descriptor::of(field)` gives a
    field's `constraints: Option<Constraints>`, its `validator:
@@ -500,7 +504,9 @@ let value: Value = storage.to_value(&question)?;   // Result<Value, WriteError>
 let back: Question = storage.from_value(value)?;   // Result<Question, ReadError>
 ```
 
-A conversion is two function pointers, `fn(&T) -> Value` and
+**REVISED 2026-12-07 (AD): a conversion is to a Rust type,
+`with_conversion::<T, R>(fn(&T) -> R, fn(R) -> Result<T, String>)`.** As
+first decided, a conversion was two function pointers, `fn(&T) -> Value` and
 `fn(Value) -> Result<T, String>`, so that box 7 can register one at
 compile time. `to_value` and `from_value` take any `T: Facet`, not only a
 table's model, since box 9 binds plain values through them.
@@ -658,6 +664,122 @@ finding 5 rules out; and SurrealDB's own types (`Value`, `RecordId`,
 `Datetime`, `Either2` and the rest), which a model cannot hold under L.
 `i128` and `u128` are not `SurrealValue`s, so surreal-table did not handle
 them either.
+
+## Box 6: the schema
+
+Proposed by Claude and DECIDED by Todd, 2026-12-07, against apcsp's
+`crates/fixtures/src/assets/surql/create_tables.surql`, which
+surreal-table generates today (the oracle for this box, as `SurrealValue`
+was for box 5).
+
+**AB. `Storage::schema(&self) -> String`. DECIDED.** Not a method on
+`Table`: a field's type names other tables (`record<course>`, after any
+`with_name`) and a conversion's type (AD), and only `Storage` holds them
+all. A `Table` needs no `Storage` to be built; the names are filled in
+when the schema is written (Todd asked). One block per table, sorted by
+table name, a blank line between blocks: `DEFINE TABLE … SCHEMAFULL;`
+(or `SCHEMALESS`), then a `DEFINE FIELD` per field in the struct's order
+with `id` left out, then the `DEFINE INDEX`es. Plain `DEFINE`, with no
+`OVERWRITE` or `IF NOT EXISTS`, as apcsp uses. apcsp's generator keeps
+its banner, header and `fn::` block; after box 7 it calls
+`Storage::registered().schema()`.
+
+**AC. A field's type comes from the same `classify` as the conversion,
+unless `with_type` replaces it. DECIDED.** Matching the oracle: a struct
+is an object literal (`{family_name: string, …}`), an `Option` is
+`option<…>`, a list or set is `array<…>`, `[T; N]` is `array<T, N>`, a
+unit-only enum is a literal union (`'Hsu' | 'Jc'`), an enum of `Ref`s is
+`record<a> | record<b>`, and every `Ref` anywhere in the field's type adds
+`REFERENCE` (R). Different on purpose, each with a test saying so: every
+integer is `int` (the oracle gives `number` for any but `i64`, which is
+why apcsp wrote `type = "int"`); an enum with data is a union of object
+literals (the oracle's type for one was wrong, so apcsp declared `object
+FLEXIBLE`); and a map is `object FLEXIBLE`, since a schemafull table drops
+keys it was not told of (to be confirmed by AH's database tests).
+
+**AD. A conversion is to a Rust type `R`, not to a `Value`. DECIDED**
+(revises T). `with_conversion::<Language, String>(|l| l.code().to_string(),
+|code| Language::from_code(&code).ok_or(…))`: the schema's type is `R`'s,
+so a dev never writes SurrealQL for it or touches a `Value`; `R` is
+checked by `.build()` like any type; and a stored value of the wrong kind
+gets the walk's own message. Costs: the conversion's closures take the
+`Storage` so they can walk `R`; `R` cannot be or hold a converted type
+(the check refuses the loop); and a union of plain values (`string |
+int`) cannot be expressed, since `surrealdb_types::Either2` is not
+`Facet` and an untagged enum with data is refused (F in
+`STORAGE_DECISIONS.md`). That last could be narrowed later (below). Box
+5's tests change to the new signature before box 6's are written.
+
+**AE. One `ASSERT` per field, its parts joined with `AND`. DECIDED.** In
+this order: the integer type's range, for any integer narrower than `i64`
+(`$value >= 0 AND $value <= 255`, and `$value >= 0` for `u64`); text is not
+empty (`$value != ""`, ithell's half of "empty text is `None`"); `min` and
+`max` (`$value >= 1`, the bound written by the walk and printed as
+SurrealQL); the lengths (`string::len($value) >= n`); the item counts
+(`array::len($value) <= n`); an `Email` (`string::is_email($value)`, as the
+oracle has it); and last, the declaration's `with_assert`, as written. On
+an `Option` field, Ithell's own parts become `$value IS NONE OR (…)`; the
+dev's `with_assert` is not wrapped. `readonly` is `READONLY`, `computed` is
+`VALUE` with the declared expression, `unique` is an index named
+`uq_{table}_{field}`, `unique_together` is `uq_{table}_{a}_{b}`, and
+`with_index` is `idx_{table}_{field}`. Clauses and indexes come in the
+oracle's order.
+
+**AF. Nested constraints are the app's alone, for now. DECIDED.** A
+constraint or a `Ref` inside a nested struct (`User.name.given_name`)
+cannot be reached through an object-literal type. Dotted `DEFINE FIELD`s
+(`name.given_name`, `items[*].question`) could carry an `ASSERT` or a
+`REFERENCE`, but apcsp has neither case and whether SurrealDB 4 takes a
+`REFERENCE` there is unprobed. Below.
+
+**AG. `DEFAULT` waits. DECIDED.** `TableSpec` has no `with_default` (N), so
+H's second trap waits with it. Below.
+
+**AH. Tests compare text, and run the schema. DECIDED.** Text: each table
+against apcsp's output for the models apcsp has, every difference a test
+of its own. And a few tests that load the schema into an embedded
+SurrealDB (`surrealdb` with `kv-mem`, a dev-dependency) to show that it is
+accepted, that the walk's output passes its `ASSERT`s, and that bad values
+fail them. Things those settle: whether cet's `Email` check and
+`string::is_email` agree; whether cet's lengths (in `char`s) and
+`string::len` count alike; whether a `UNIQUE` index takes two `NONE`s;
+that a map needs `FLEXIBLE`; and that a `u64` past `i64::MAX` (written as a
+decimal) is refused by `TYPE int`.
+
+**AI. `unique`, `unique_together`, `readonly` and `computed` move to
+`cet-datastore`. DECIDED (Todd, 2026-12-07).** Todd: `readonly` and
+`computed` make sense only when a model is stored, and a form reads them
+only because it edits stored objects; a bare form has no use for them.
+So they leave `cet` for a new crate in cet's workspace, `cet-datastore`,
+which names no consumer, so that formoxus can read it as well as Ithell
+(`#[facet(cet_datastore::unique)]`, or shorter after `use cet_datastore
+as ds;`). `cet` keeps `Email`, `Password`, `Ref<T>`, `min`, `max`,
+`min_length`, `max_length`, `pattern`, `min_items`, `max_items`, `check`,
+`Constrained` and `#[cet::serde]`. This changes rule 1 (CLAUDE.md): a
+model may carry attributes from vocabulary crates that name no consumer,
+never `ithell::` or `formoxus::`. A plan of its own in cet, done before
+box 6. Two traps: the alias works only because the grammar macro writes
+its namespace itself (cet's writes `Some("cet")`, whatever the dev
+typed), so `cet-datastore`'s must write `Some("cet_datastore")`; and
+`Descriptor` loses three flags and `of_struct`, which `TableSpec` reads
+today (`with_computed`, `with_index`).
+
+### Not converted or enforced yet, from box 6
+
+1. A constraint or `Ref` inside a nested struct (AF): no `ASSERT` or
+   `REFERENCE` in the schema; the app checks the constraint.
+2. `DEFAULT` (AG), with H's second trap: a default on a field the model
+   always sends never applies.
+3. An untagged enum whose variants each hold one value of a different
+   SurrealDB kind (`Text(String)`, `Number(u32)`): the read could pick the
+   variant from the `Value`'s kind without guessing, which would lift F for
+   it and let a conversion's `R` be a union (AD). Todd's idea (2026-12-07):
+   Ithell defines its own `Either2` to `Either10`, deriving `Facet` as
+   untagged enums (`enum Either2<A, B> { A(A), B(B) }`), stored as
+   surrealdb's are, as the bare value, with the schema type `a | b`. They
+   need this narrowed F to be read, and the check must refuse two
+   alternatives of one kind (`Either2<String, Email>`). For a conversion's
+   `R` in the storage crate only; a model cannot use them under rule 1.
 
 ## How the decisions were reached
 

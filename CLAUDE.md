@@ -27,10 +27,13 @@ reference/   — surreal-table and surreal-table-macros, moved from apcsp
 
 ## Rules a change here must keep
 
-1. **The model stays plain.** Nothing storage-specific is written on a
-   model: no derive, no `#[facet(ithell::…)]`, no trait impl on it.
-   Constraints that any consumer cares about go on the model through
-   `cet`; the rest is declared here (`models_stay_plain.md`).
+1. **The model stays plain.** Nothing Ithell-specific is written on a
+   model: no derive, no `#[facet(ithell::…)]`, no trait impl on it. A
+   model carries attributes only from vocabulary crates that name no
+   consumer: `cet` for what is true of the data anywhere, and
+   `cet-datastore` for what is true of it once stored (`unique`,
+   `readonly` and so on; ITHELL_DECISIONS AI, 2026-12-07). The rest is
+   declared here (`models_stay_plain.md`).
 2. **No `cet` rule is redefined here.** `cet` says what is true of the
    data; this crate says how SurrealDB stores and enforces it.
 3. **One facet walk, not per-type impls,** between a model and a
@@ -46,6 +49,8 @@ reference/   — surreal-table and surreal-table-macros, moved from apcsp
   deleting `reference/`. Boxes 1 to 5 done (2026-12-07).
 - `STORAGE_DECISIONS.md` + `STORAGE_PLAN.md`: box 5 (`StorageSpec`,
   `Storage`) split into boxes of its own, 2026-12-07; all done.
+- Box 6 (the schema) is DECIDED (ITHELL_DECISIONS AB to AI) but waits on
+  cet-datastore (AI, a plan in cet) and `with_conversion::<T, R>` (AD).
 
 ## How Todd works
 

@@ -1,9 +1,18 @@
 ---
 name: models-stay-plain
-description: "Todd 2026-11-25: NO formoxus-specific (or storage-specific) attributes on models, not even dependency-free `formoxus::proxy`; consumer-agnostic facts (bounds, lengths, patterns) MAY sit on the model in a neutral vocabulary"
+description: "Todd 2026-11-25, REVISED 2026-12-07: no ithell::/formoxus:: (consumer-named) attributes on models; attributes only from vocabulary crates naming no consumer: cet, cet-datastore"
 metadata:
   type: feedback
 ---
+
+**Revised 2026-12-07 (Todd, ITHELL_DECISIONS AI):** a model may need
+several cet-compatible vocabulary crates, one per kind of fact a dev
+declares. `cet` keeps what is true of data anywhere; `cet-datastore` holds
+what is true only once stored (`unique`, `unique_together`, `readonly`,
+`computed`). Todd: readonly/computed matter to a form only because it edits
+stored objects. The line is now: no attribute namespace named for one
+CONSUMER (`ithell::`, `formoxus::`); a vocabulary several consumers read is
+fine, even if it is about one domain (storage).
 
 A model is just the model. What formoxus or a storage layer needs is added IN
 that layer (`form!`, the app's type registry, `table!`), never written on the

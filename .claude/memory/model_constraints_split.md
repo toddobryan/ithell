@@ -1,9 +1,14 @@
 ---
 name: model-constraints-split
-description: "DECIDED 2026-12-04 (Todd), CET_PLAN K-Q: on the model as cet:: = min/max, lengths, pattern, min/max_items, check, unique(+_together), readonly, computed; the TYPE says required, int range, Email, Ref, empty text = None; table! = storage types, SurQL exprs, index, rename, on_delete (Ref<T> only); form! = presentation"
+description: "REVISED 2026-12-07: unique(+_together)/readonly/computed MOVE to cet-datastore (ITHELL AI). Was: DECIDED 2026-12-04 (Todd), CET_PLAN K-Q: on the model as cet:: = min/max, lengths, pattern, min/max_items, check, unique(+_together), readonly, computed; the TYPE says required, int range, Email, Ref, empty text = None; table! = storage types, SurQL exprs, index, rename, on_delete (Ref<T> only); form! = presentation"
 metadata:
   type: project
 ---
+
+**Revised 2026-12-07 (Todd):** `unique`, `unique_together`, `readonly` and
+`computed` move from `cet` to a new crate in cet's workspace,
+`cet-datastore` (ITHELL_DECISIONS AI; [[models-stay-plain]]). Below is the
+original split.
 
 Where each constraint lives, decided by Todd 2026-12-04 from a read of every
 `#[surreal_table(…)]` apcsp uses and every `form!` key. Full text:

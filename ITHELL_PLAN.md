@@ -119,6 +119,12 @@ the order.
   leave room for a key a dev defines carrying its own SurrealQL (F's last
   paragraph).
 
+  DECIDED 2026-12-07 as `ITHELL_DECISIONS.md` AB to AI: `Storage::schema()`;
+  `DEFAULT` waits (AG), so the trap above does too. Two things come first:
+  `unique`, `unique_together`, `readonly` and `computed` move to
+  `cet-datastore`, a plan in cet (AI); and `with_conversion::<T, R>` (AD),
+  which changes box 5's tests.
+
 - [ ] **7.** **`table!`,** per decisions A and E: a function-like macro in
   the storage crate, written beside the model's crate rather than in it,
   that expands to the builder of box 4. Its value over the builder is that

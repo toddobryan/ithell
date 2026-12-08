@@ -1,11 +1,31 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-07: ITHELL box 5 DONE (STORAGE boxes 1-12; 1-10 committed d0055f3, 11-12 UNCOMMITTED), ci green 189 tests; next: Todd commits (box 13), then ITHELL box 6 (schema): propose API first"
+description: "HANDOFF. 2026-12-07: box 5 COMMITTED (84542e6). Box 6 DECIDED (ITHELL AB-AI, uncommitted). Order: cet-datastore plan in cet (AI), with_conversion::<T,R> (AD, box 5 tests change), then box 6 tests"
 metadata:
   type: project
 ---
 
-## ▶ 2026-12-07 (box 12): ITHELL_PLAN box 5 DONE
+## ▶ 2026-12-07 (box 6 decided): cet-datastore first
+
+Committed+pushed box 5 as 84542e6. Proposed box 6's API; Todd: AB yes
+(asked whether TableSpec needs a Storage: no, schema() fills names in),
+AC yes, AD a Rust type R instead of a SurrealQL string
+(`with_conversion::<T, R>`; Either2 is NOT Facet, so unions wait on a
+narrowed F, not-yet item 3), AE yes, AF 1 (literal types, nested
+constraints app-only), AG fine, AH yes incl. embedded SurrealDB (kv-mem
+dev-dep). Then Todd's idea: readonly/computed/unique/unique_together
+are storage-only -> new crate `cet-datastore` in cet's workspace (name
+his; devs `use cet_datastore as ds`). Rule 1 changed in CLAUDE.md and
+models_stay_plain. Verified: facet emits `ns::__attr!` as written and
+cet's grammar writes `Some("cet")` itself, so aliases work if
+cet-datastore writes `Some("cet_datastore")`. All written in
+ITHELL_DECISIONS AB-AI (+ T and "already decided" 2 marked REVISED) and
+ITHELL_PLAN box 6; UNCOMMITTED. NEXT: (1) a CET_DATASTORE plan pair in
+cet (Todd: "probably" its own plan, before box 6): move 4 keys + reader
+out of cet, update TableSpec's reads; (2) with_conversion::<T,R> tests
+(Todd: "Sure"); (3) SCHEMA_DECISIONS/PLAN + box 6 tests.
+
+## 2026-12-07 (box 12): ITHELL_PLAN box 5 DONE
 
 Todd: "1. Yes, add #[track_caller]. Go ahead and do box 12." Done,
 UNCOMMITTED (with box 11): `#[track_caller]` on StorageSpec's
