@@ -1,11 +1,40 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-07: STORAGE_PLAN boxes 1-10 DONE and COMMITTED, just ci green; left: box 11 (docs), box 12 (handoff, tick ITHELL box 5); messages A-D await Todd"
+description: "HANDOFF. 2026-12-07: ITHELL box 5 DONE (STORAGE boxes 1-12; 1-10 committed d0055f3, 11-12 UNCOMMITTED), ci green 189 tests; next: Todd commits (box 13), then ITHELL box 6 (schema): propose API first"
 metadata:
   type: project
 ---
 
-## ▶ 2026-12-07 (committed): boxes 1-10 pushed, `just ci` green
+## ▶ 2026-12-07 (box 12): ITHELL_PLAN box 5 DONE
+
+Todd: "1. Yes, add #[track_caller]. Go ahead and do box 12." Done,
+UNCOMMITTED (with box 11): `#[track_caller]` on StorageSpec's
+with_conversion and build, pinned by new tests/storage_spec_caller.rs (own
+binary, swaps the panic hook; failed first, then passed). STORAGE_DECISIONS
+has a new "What changed while building" section (6 items) and its status
+says built; STORAGE_PLAN boxes 11-12 ticked; ITHELL_PLAN box 5 ticked with
+a done note; ITHELL V's table lost the stale `{ Tup: [..] }` and records
+the internally-tagged one-value refusal; CLAUDE.md layout/plans lines
+updated. `just ci` green, 189 tests. NEXT: Todd commits (STORAGE box 13,
+he may tell me to). Then ITHELL_PLAN box 6, the schema (DEFINE TABLE/
+FIELD/INDEX from shape + cet Descriptors + declaration): propose the API
+first, then tests with no implementation, then Todd writes it.
+
+## 2026-12-07 (box 11): docs done, A-D approved
+
+Todd: "A-D. Fine choices. Yes, do box 11." Done, UNCOMMITTED: rustdoc on
+StorageSpec (doctest: new question's empty id left out, Ref written as a
+record, saved one round-trips), new/with_table/with_conversion/build
+(# Panics), Storage, Conversion; lib.rs crate doc names StorageSpec and
+Storage. Catalogue: messages 28 (external enum object != 1 key), 29
+(leaf refused, not a number; unreachable today), 30 (Bug), and D noted
+under message 1; +2 tests (an_external_enums_object_needs_exactly_one_key,
+an_internally_tagged_variant_holding_one_value_is_refused). `just ci`
+green, 188 tests. NEXT: box 12 (STORAGE_DECISIONS status line still says
+A-E "proposed": say what changed while building; tick ITHELL_PLAN box 5),
+then box 13 commit, then ITHELL_PLAN box 6 (schema): propose API first.
+
+## 2026-12-07 (committed): boxes 1-10 pushed, `just ci` green
 
 Todd fixed his 3 clippy warnings; I rustfmt'd storage.rs (whitespace
 only, the hook needs it) and added `.vscode/settings.json` (copied from

@@ -1,12 +1,39 @@
 # STORAGE_DECISIONS: building `StorageSpec` and `Storage`
 
-**Status: 2026-12-07. F, G and H DECIDED by Todd; A to E proposed, to be
-revisited as the code shows.** Written by Claude at Todd's request, from
+**Status: 2026-12-07. Built (`STORAGE_PLAN.md` boxes 1 to 12). F, G and H
+DECIDED by Todd; A to E built as proposed, with the changes below.** Written by Claude at Todd's request, from
 Claude's outline in chat the same day. This is how `ITHELL_PLAN.md` box 5
 is built. What it builds, the API and every message, was decided in
 `ITHELL_DECISIONS.md` T to AA and is not reopened here; those are cited as
 "ithell T" and so on, and this file's own letters start again at A. The
 work is `STORAGE_PLAN.md`.
+
+## What changed while building
+
+1. **A: the write closure** is `for<'m> Fn(Peek<'m, 'static>) -> Value`,
+   since `peek.get::<T>()` needs the value's lifetime to be `'static`.
+   `Conversion` is `pub(crate)`. `TableEntry`'s `name` and `schemafull`,
+   and `ref_target`, are `pub(crate)` too, and `table_spec.rs` is now
+   `table.rs`.
+2. **B: one more refusal** (Todd, 2026-12-07): an internally tagged enum
+   with a variant holding one unnamed value has nowhere to put its tag,
+   so it is refused as "cannot convert" (message 1's note). Flatten and
+   skip are refused by the check as it walks a struct's fields, not by
+   `classify`, since they are on the field, not its type.
+3. **C: `Cow<'static, str>` is read by its own `from_value`,** like every
+   other leaf, not as a `String` set as `Cow::Owned`. A value of the right
+   kind that the oracle still refuses, if it is not a number, gets
+   message 29.
+4. **D: a third kind of problem,** facet-reflect refusing a step the walk
+   thought sound, is message 30, not a panic, since it can happen while
+   serving a request (Todd, 2026-12-07).
+5. **E: the duplicate checks run first.** `.build()` refuses two tables
+   with one name, or one model with two, before it checks any model. A
+   walk that meets a refused shape (which the check should have stopped)
+   reruns the check from there for its message.
+6. **`with_conversion` and `.build()` are `#[track_caller]`,** as
+   `TableSpec`'s methods are, so a panic points at the dev's line
+   (`storage_spec_caller.rs`).
 
 ## Settled elsewhere, not reopened here
 
@@ -28,8 +55,8 @@ work is `STORAGE_PLAN.md`.
    for a variant, with fields and variants by their Rust names (H).
 6. **Tuples and untagged enums with data are refused** (ithell V and U,
    Todd 2026-12-07; F and G here).
-7. **The tests are written.** `ithell/tests/storage.rs` (43) and
-   `storage_spec.rs` (27) say what a dev sees, and every message in them
+7. **The tests are written.** `ithell/tests/storage.rs` (44 now) and
+   `storage_spec.rs` (28 now) say what a dev sees, and every message in them
    was approved by Todd. They are the specification; this file is about
    how to meet it.
 
@@ -65,7 +92,7 @@ scratch crate.
 6. **`Ref<T>` is a struct with two fields,** `key: String` and
    `_data: PhantomData<fn() -> T>`. `T` is the first of the shape's
    `type_params`, and every `Ref` shares one `decl_id`, which is how
-   `ref_target` in `table_spec.rs` knows one.
+   `ref_target` in `table_spec.rs` (now `table.rs`) knows one.
 7. **`#[facet(skip)]` sets both** the skip-serializing and the
    skip-deserializing flags, so a check that asks those two first names the
    wrong attribute. `FieldFlags::SKIP` has to be asked first.
@@ -299,7 +326,8 @@ two names are used side by side.
 
 ## Every message
 
-All approved by Todd, 2026-12-07; the tests pin them exactly, so copy
+All approved by Todd, 2026-12-07 (28 to 30 and the note under 1 later
+the same day); the tests pin them exactly, so copy
 them from here or from the tests, never from memory. `{braces}` mark what
 is filled in:
 
@@ -330,6 +358,10 @@ same text, without the prefix, is the `WriteError` or `ReadError` that
    ```text
    `{path}` has type `{type}`, which ithell cannot convert; register a conversion for it with `with_conversion::<{type}>(…)`
    ```
+
+   An internally tagged enum with a variant holding one unnamed value
+   gets this message too, since the tag is a key beside the variant's
+   fields and such a variant has none (Todd, 2026-12-07).
 
    Tests: `a_field_the_walk_cannot_convert_is_refused`,
    `a_type_deep_inside_a_model_is_refused_at_its_path`,
@@ -586,3 +618,30 @@ No path: these are about the declarations, not a model.
     ```
 
     Test: `a_conversions_refusal_is_a_read_error_at_its_path`.
+
+28. An externally tagged enum's object with other than one key: its one
+    key is the variant's name, so none or two cannot say which it is.
+
+    ```text
+    `{path}`: expected an object with one key, the variant's name, found an object
+    ```
+
+    Test: `an_external_enums_object_needs_exactly_one_key`.
+
+29. A value of the right kind that the oracle refuses for a leaf, when it
+    is not a number (a number gets 17). No leaf does this today, so no
+    test reaches it; it is there in case the oracle starts to.
+
+    ```text
+    `{path}`: SurrealDB's value does not convert to a `{type}`
+    ```
+
+### Anywhere
+
+30. facet-reflect refusing a step the walk thought was sound. A bug in
+    ithell, but said, not panicked on, since it can happen while serving
+    a request. `{message}` is facet-reflect's. No test can reach it.
+
+    ```text
+    `{path}`: {message} (a bug in ithell, not in your code; please report it)
+    ```

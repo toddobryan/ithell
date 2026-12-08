@@ -821,6 +821,22 @@ fn an_unknown_variant_name_is_refused() {
     );
 }
 
+/// An externally tagged variant is an object whose one key is its name, so
+/// two keys could be two variants.
+#[gtest]
+fn an_external_enums_object_needs_exactly_one_key() {
+    let value = Value::Object(object! {
+        New: "a".to_string(),
+        Named: Value::Object(object! { x: 1 }),
+    });
+    expect_that!(
+        storage().from_value::<External>(value),
+        err(displays_as(eq(
+            "`External`: expected an object with one key, the variant's name, found an object"
+        )))
+    );
+}
+
 #[gtest]
 fn an_internally_tagged_enum_needs_its_tag() {
     let value = Value::Object(object! { deduction_percent: 5.0 });

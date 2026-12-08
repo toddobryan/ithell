@@ -552,11 +552,11 @@ this is what that trait and its derive handle, as the oracle writes it:
 | `cet::Email` | `String` |
 | `cet::Ref<T>` | `RecordId`, `T`'s table and the key |
 | an enum of `Ref`s (S) | the bare `RecordId`, read back by its table |
-| an enum, no attribute | `{ Unit: {} }`, `{ New: v }`, `{ Tup: [..] }`, `{ Named: {..} }` |
+| an enum, no attribute | `{ Unit: {} }`, `{ New: v }`, `{ Named: {..} }` |
 | `tag` and `content` | `{ t: "Unit", c: {} }`, `{ t: "New", c: v }` |
 | `untagged`, unit variants only | `"Unit"` (its name), as with no attribute |
 | `untagged`, a variant with data | refused (below) |
-| `tag` alone | `{ type: "Unit" }`, `{ type: "Named", ..fields }` |
+| `tag` alone | `{ type: "Unit" }`, `{ type: "Named", ..fields }`; a variant holding one value is refused (below) |
 | a registered type (`Language`) | its conversion |
 
 Variant and field names are facet's, after `rename` and `rename_all`. One
@@ -575,6 +575,12 @@ which variant it is, so reading one back means trying each variant in turn,
 and facet-reflect cannot back out of a failed try without `unsafe`, which
 the workspace forbids (`STORAGE_DECISIONS.md` F). An untagged enum of unit
 variants only is stored as each variant's name, as with no attribute.
+
+Found while building, and refused too (Todd, 2026-12-07): **an internally
+tagged enum with a variant holding one unnamed value.** The tag is a key
+beside the variant's fields, and such a variant has no fields to put it
+beside. It gets the "cannot convert" message, so a conversion can still
+store it.
 
 A table model's own id with an empty key is left out of the object, so
 the database makes one (B); an empty key in any other `Ref` is a

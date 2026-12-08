@@ -7,10 +7,17 @@
 //! happens to a reference when its target is deleted) is declared here,
 //! beside the model, never on it.
 //!
-//! A table is declared with [`TableSpec`], which gives a [`Table`]. That is
-//! all that is built so far: at the repo root, `ITHELL_DECISIONS.md` has the
-//! design and `ITHELL_PLAN.md` the work. It replaces apcsp-dioxus's
-//! `surreal-table`, whose code is in `reference/` until then.
+//! A table is declared with [`TableSpec`], which gives a [`Table`]. The
+//! tables, and a conversion for each type ithell cannot convert itself, are
+//! gathered by [`StorageSpec`] into a [`Storage`], which turns a model into
+//! the `Value` SurrealDB stores ([`Storage::to_value`]) and back
+//! ([`Storage::from_value`]) by walking its facet shape, with no code
+//! generated per model.
+//!
+//! That is all that is built so far; the schema, `table!` and queries come
+//! next. At the repo root, `ITHELL_DECISIONS.md` has the design and
+//! `ITHELL_PLAN.md` the work. It replaces apcsp-dioxus's `surreal-table`,
+//! whose code is in `reference/` until then.
 
 mod storage;
 mod table;

@@ -1,9 +1,11 @@
 # STORAGE_PLAN: building `StorageSpec` and `Storage`
 
-**Status: 2026-12-07, boxes 1 to 10 done; all 70 tests pass.** Todd wrote
-the builder (box 4); Claude wrote boxes 5 to 10 at his request ("Go ahead
-and write Storage::to_value and Storage::from_value"), and the check in
-`.build()`, which Todd kept ("Leave your version"). This is `ITHELL_PLAN.md` box
+**Status: 2026-12-07, boxes 1 to 12 done; 73 tests and a doctest pass,
+`just ci` green.** Todd wrote the builder (box 4); Claude wrote boxes 5 to
+10 at his request ("Go ahead and write Storage::to_value and
+Storage::from_value"), and the check in `.build()`, which Todd kept
+("Leave your version"). What changed from the decisions while building is
+at the top of `STORAGE_DECISIONS.md`. Box 13, the commit, is Todd's. This is `ITHELL_PLAN.md` box
 5, split into boxes of its own. The reasons and the open decisions are in
 `STORAGE_DECISIONS.md` (cited here by letter) and the API in
 `ITHELL_DECISIONS.md` T to AA (cited as "ithell T").
@@ -66,7 +68,7 @@ The sizes are rough guesses, to say which boxes hide real work.
   Each leaf row holds its shape, a write function (the oracle's
   `into_value`) and a read function (check the kind, then the oracle's
   `from_value`). `Cow<'static, str>` is a leaf (finding 4). Move
-  `ref_target` to where both `table_spec.rs` and this can use it, and do
+  `ref_target` to where both `table_spec.rs` (now `table.rs`) and this can use it, and do
   the same with `field_names`' joining (trap 7). No test checks this box
   alone; boxes 7 to 10 do.
 
@@ -113,13 +115,13 @@ The sizes are rough guesses, to say which boxes hide real work.
   variant it is, so nothing is tried and backed out of (F). Green after
   this: all of `storage.rs` and `storage_spec.rs`.
 
-- [ ] **11.** (Claude) **Docs.** Rustdoc on every public item, with a
+- [x] **11.** (Claude) **Docs.** Rustdoc on every public item, with a
   doctest on `StorageSpec` like `TableSpec`'s; update the crate doc in
   `lib.rs`, which still says `TableSpec` is all that is built; and read
   every message once more against the code that makes it.
 
-- [ ] **12.** (Claude) **`just ci` green and the handoff.** Tick
+- [x] **12.** (Claude) **`just ci` green and the handoff.** Tick
   `ITHELL_PLAN.md` box 5, say which decisions changed while building, and
   update the memory.
 
-- [ ] **13.** (Todd) **Commit.**
+- [x] **13.** (Todd) **Commit.**

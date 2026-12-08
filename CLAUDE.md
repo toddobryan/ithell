@@ -16,7 +16,7 @@ design reasoning these notes link to).
 ## Workspace layout
 
 ```
-ithell/      — the crate. Empty until ITHELL_PLAN.md's first boxes are built.
+ithell/      — the crate: TableSpec (box 4), StorageSpec/Storage (box 5).
 reference/   — surreal-table and surreal-table-macros, moved from apcsp
                `db60c9b` (2026-12-05) to read beside the replacement. apcsp
                depends on them here by path and has no copy of its own, so
@@ -43,9 +43,9 @@ reference/   — surreal-table and surreal-table-macros, moved from apcsp
   A to M. All DECIDED 2026-12-05.
 - `ITHELL_PLAN.md`: the work, as one list of boxes: cet's `Ref<T>` and
   representation macro, then Ithell itself, then apcsp's move onto it, then
-  deleting `reference/`. Boxes 1 to 4 done (2026-12-06).
+  deleting `reference/`. Boxes 1 to 5 done (2026-12-07).
 - `STORAGE_DECISIONS.md` + `STORAGE_PLAN.md`: box 5 (`StorageSpec`,
-  `Storage`) split into boxes of its own, 2026-12-07.
+  `Storage`) split into boxes of its own, 2026-12-07; all done.
 
 ## How Todd works
 

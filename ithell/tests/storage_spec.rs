@@ -213,6 +213,22 @@ struct WithUntagged {
     value: Loose,
 }
 
+/// An internal tag is a key beside the variant's fields, so a variant
+/// holding one unnamed value has nowhere to put it.
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[facet(tag = "type")]
+#[repr(u8)]
+enum Tagged {
+    Nothing,
+    Text(String),
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct WithTaggedValue {
+    id: Ref<WithTaggedValue>,
+    value: Tagged,
+}
+
 /// Untagged with only unit variants is stored as each variant's name, as
 /// with no attribute, so it is not refused.
 #[derive(Facet, Clone, Debug, PartialEq)]
@@ -545,6 +561,17 @@ fn a_tuple_struct_is_refused() {
 fn a_tuple_variant_is_refused() {
     let _ = StorageSpec::new()
         .with_table(TableSpec::<WithTupleVariant>::new().build())
+        .build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`StorageSpec`: `WithTaggedValue.value` has type `Tagged`, which ithell cannot \
+                convert; register a conversion for it with `with_conversion::<Tagged>(…)`"
+)]
+fn an_internally_tagged_variant_holding_one_value_is_refused() {
+    let _ = StorageSpec::new()
+        .with_table(TableSpec::<WithTaggedValue>::new().build())
         .build();
 }
 

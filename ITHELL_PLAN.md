@@ -74,7 +74,7 @@ the order.
   in cet's terms, so the dev has to mark it so on the model, and the
   builder's message should say that when it refuses the expression.
 
-- [ ] **5.** **Model to `Value` and back,** per decision D, and its API
+- [x] **5.** **Model to `Value` and back,** per decision D, and its API
   per T to AA (agreed 2026-12-06; tests written by Claude, ahead of the
   code: `ithell/tests/storage.rs` and `storage_spec.rs`). Built in the boxes of
   `STORAGE_PLAN.md`, with its reasons in `STORAGE_DECISIONS.md` (2026-12-07). What it does not
@@ -95,6 +95,12 @@ the order.
   (J's finding 5 is what happens otherwise); and whether an unsupported
   type is refused at startup or at the first save is decided here, when a
   test first needs it.
+
+  Done 2026-12-07 (`STORAGE_PLAN.md`): `ithell/src/storage.rs` and
+  `storage/`; 73 tests (`storage.rs` 44, `storage_spec.rs` 28,
+  `storage_spec_caller.rs` 1) and a doctest, `just ci` green. A type is
+  refused at `.build()` if a table's model holds it, and at the first save
+  or read otherwise (`STORAGE_DECISIONS.md` E).
 
 - [ ] **6.** **The schema,** per decisions E and F: `DEFINE TABLE`,
   `DEFINE FIELD` and `DEFINE INDEX` from the shape, cet's `Descriptor`s and

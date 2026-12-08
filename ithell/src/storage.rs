@@ -21,6 +21,58 @@ use path::Path;
 use problem::{OrBug, Problem};
 pub use problem::{ReadError, WriteError};
 
+/// Every table, and every conversion for a type the walk cannot convert,
+/// being gathered into a [`Storage`].
+///
+/// ```
+/// use cet::Ref;
+/// use facet::Facet;
+/// use ithell::{StorageSpec, TableSpec};
+/// use surrealdb_types::{RecordId, Value};
+///
+/// #[derive(Facet, Debug, PartialEq)]
+/// struct Source {
+///     id: Ref<Source>,
+///     name: String,
+/// }
+///
+/// #[derive(Facet, Debug, PartialEq)]
+/// struct Question {
+///     id: Ref<Question>,
+///     source: Ref<Source>,
+///     number: u32,
+/// }
+///
+/// let storage = StorageSpec::new()
+///     .with_table(TableSpec::<Source>::new().build())
+///     .with_table(TableSpec::<Question>::new().build())
+///     .build();
+///
+/// // A new question has no key yet, so its `id` is left out for the
+/// // database to make; a `Ref` to another model is stored as its record.
+/// let question = Question {
+///     id: Ref::default(),
+///     source: Ref::new("s1"),
+///     number: 3,
+/// };
+/// let Value::Object(object) = storage.to_value(&question)? else {
+///     unreachable!("a struct is written as an object");
+/// };
+/// assert!(!object.contains_key("id"));
+/// assert_eq!(
+///     object.get("source"),
+///     Some(&Value::RecordId(RecordId::new("source", "s1"))),
+/// );
+///
+/// // Saved, it has one, and reads back as it was written.
+/// let saved = Question { id: Ref::new("q1"), ..question };
+/// let value = storage.to_value(&saved)?;
+/// assert_eq!(storage.from_value::<Question>(value)?, saved);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+///
+/// A type the walk does not convert itself, such as an enum stored as a
+/// code, is given a [`with_conversion`](Self::with_conversion).
 #[derive(Debug)]
 pub struct StorageSpec {
     tables: Vec<TableEntry>,
@@ -34,6 +86,8 @@ impl Default for StorageSpec {
 }
 
 impl StorageSpec {
+    /// No tables and no conversions yet.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             tables: Vec::new(),
@@ -41,11 +95,26 @@ impl StorageSpec {
         }
     }
 
+    /// Store `M` in `table`, which [`TableSpec`](crate::TableSpec) built.
+    /// A `Ref<M>` anywhere in a model needs `M`'s table to be given.
+    #[must_use]
     pub fn with_table<M>(mut self, table: Table<M>) -> Self {
         self.tables.push(table.entry);
         self
     }
 
+    /// Store every `T` by these two functions instead of the walk: `write`
+    /// gives the `Value` stored, and `read` gives the `T` back, or a message
+    /// saying why it cannot, which a [`ReadError`] reports after the path.
+    ///
+    /// It wins over the walk, so it can store a type the walk would refuse,
+    /// or store one differently from how the walk would.
+    ///
+    /// # Panics
+    ///
+    /// If `T` already has a conversion.
+    #[must_use]
+    #[track_caller]
     pub fn with_conversion<T: Facet<'static>>(
         mut self,
         write: fn(&T) -> Value,
@@ -72,6 +141,17 @@ impl StorageSpec {
         self
     }
 
+    /// The finished [`Storage`], once every table's model, and everything
+    /// inside it, is checked: each type is one the walk can store, or has a
+    /// conversion, and each `Ref`'s model has a table.
+    ///
+    /// # Panics
+    ///
+    /// On the first problem found, with its path (`Question.source`), if a
+    /// model holds something ithell cannot store; or if two tables share a
+    /// name, or one model is given two tables.
+    #[must_use]
+    #[track_caller]
     pub fn build(self) -> Storage {
         // Decision U: two tables with one name, or one model given two.
         let mut names: HashMap<&str, &'static Shape> = HashMap::new();
@@ -110,6 +190,8 @@ impl StorageSpec {
     }
 }
 
+/// Every table and conversion, checked, ready to turn a model into the
+/// `Value` SurrealDB stores and back again. Built by [`StorageSpec`].
 #[derive(Debug)]
 pub struct Storage {
     tables: HashMap<ConstTypeId, TableEntry>,
@@ -167,6 +249,8 @@ impl Storage {
     }
 }
 
+/// A type's [`with_conversion`](StorageSpec::with_conversion), wrapped to
+/// take and give what the walks hold.
 pub(crate) struct Conversion {
     shape: &'static Shape,
     write: Box<dyn for<'m> Fn(Peek<'m, 'static>) -> Value + Send + Sync>,
