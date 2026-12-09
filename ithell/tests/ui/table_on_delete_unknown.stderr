@@ -1,0 +1,5 @@
+error: unknown `on_delete` `rejct`. Did you mean `reject`?
+  --> tests/ui/table_on_delete_unknown.rs:25:32
+   |
+25 |         source => { on_delete: rejct },
+   |                                ^^^^^

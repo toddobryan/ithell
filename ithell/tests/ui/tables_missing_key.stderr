@@ -1,0 +1,5 @@
+error: `Language`'s conversion has no `read`: a conversion is `T => R { write: …, read: … }`
+  --> tests/ui/tables_missing_key.rs:13:24
+   |
+13 |     Language => String { write: code },
+   |                        ^^^^^^^^^^^^^^^

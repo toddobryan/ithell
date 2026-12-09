@@ -1,6 +1,6 @@
 # ITHELL_DECISIONS: SurrealDB storage for plain facet models
 
-**Status: DECIDED, 2026-12-05; N to S and T to AA 2026-12-06.** What Ithell is,
+**Status: DECIDED, 2026-12-05; N to S and T to AA 2026-12-06; AB to AI 2026-12-07; AJ to AQ (box 7) 2026-12-08.** What Ithell is,
 what it replaces, what the probes found, and decisions A to M, all taken
 by Todd the day the repo was made; N to S are box 4's API, T to AA box 5's. The work they lead to is `ITHELL_PLAN.md`. This file was
 `ITHELL_PLAN.md` until then; its first three boxes, which got to these
@@ -518,6 +518,10 @@ first decided, a conversion was two function pointers, `fn(&T) -> Value` and
 compile time. `to_value` and `from_value` take any `T: Facet`, not only a
 table's model, since box 9 binds plain values through them.
 
+REVISED 2026-12-08 (AO): no `Storage::registered()` and no `conversion!`;
+`StorageSpec::with_linked_tables::<S>()` adds the registered tables, and
+conversions stay builder calls. As first planned:
+
 Box 7 adds `Storage::registered()`, built from the `inventory`, as
 surreal-table's `registered_tables()` is: `table!` submits a function
 pointer that builds its `Table`, and a `conversion!` (a `macro_rules!`,
@@ -689,7 +693,8 @@ table name, a blank line between blocks: `DEFINE TABLE … SCHEMAFULL;`
 with `id` left out, then the `DEFINE INDEX`es. Plain `DEFINE`, with no
 `OVERWRITE` or `IF NOT EXISTS`, as apcsp uses. apcsp's generator keeps
 its banner, header and `fn::` block; after box 7 it calls
-`Storage::registered().schema()`.
+`Storage::registered().schema()` (REVISED by AO: `STORAGE.schema()`, a
+`Storage` built with `with_linked_tables::<S>()`).
 
 **AC. A field's type comes from the same `classify` as the conversion,
 unless `with_type` replaces it. DECIDED.** Matching the oracle: a struct
@@ -868,6 +873,213 @@ What the database settled (AH), and the choices made on the way:
    u64` would take it, but reads back as `Number::U64` (found 3).
 6. A `with_type` on a field holding a `Ref` still gets `REFERENCE`, which
    SurrealDB refuses unless the declared type holds only records.
+
+## Box 7: `table!`
+
+Proposed by Claude and DECIDED by Todd, 2026-12-08. The work is
+`TABLE_PLAN.md`. Claude builds it (Todd: "You'll probably get stuck
+writing it").
+
+**AJ. What a declaration looks like. DECIDED.** `table!` is an item, not an
+expression, written in the storage crate:
+
+```rust
+ithell::table! {
+    QuestionNumber {
+        question => { on_delete: reject },
+        data => { type: "object", flexible },
+        created_at => { computed: "time::now()" },
+        number => { index },
+    }
+}
+
+ithell::table! {
+    Room {
+        name: "classroom",
+        schemaless,
+    }
+}
+
+ithell::table! { AcademicYear }
+```
+
+The grammar follows `form!`'s. A key for the whole table is written
+`key: value`, and what is declared on one field is written
+`field => { … }`. A key with nothing to say but its presence is a bare
+word (`index`, `flexible`, `schemaless`), since `index: false` would mean
+nothing (Todd). A model with nothing to declare is written without braces
+(Todd). Each key is one builder call:
+
+| `table!` | `TableSpec` |
+|---|---|
+| `name: "…"` | `with_name` |
+| `schemaless` | `schemaless()` |
+| `type: "…"` | `with_type` |
+| `flexible` | `with_flexible` |
+| `computed: "…"` | `with_computed` |
+| `assert: "…"` | `with_assert` |
+| `index` | `with_index` |
+| `on_delete: reject`, `cascade`, `ignore`, `unset` or `then("…")` | `with_on_delete` |
+
+A field the macro does not name is still stored, and still gets its
+`DEFINE FIELD`, with its type, `ASSERT`s, `REFERENCE`, `READONLY` and
+`UNIQUE` index all from its Rust type and its `cet` and `cet-storage`
+attributes, as box 6 writes them. `table!` names only what those cannot
+say. Most of apcsp's tables should need few keys or none.
+
+**AK. A field is named as Rust names it. DECIDED (Todd).** `r#in`, and a
+renamed field by its Rust name, unlike the builder, which takes the facet
+name (O). This follows from AL's borrow, which is plain Rust. The expansion
+finds the facet name at compile time: a field's `name` in its shape is the
+Rust name and its `rename` the facet's, and a `const fn` can read both.
+
+**AL. What is a compile error, and how. DECIDED.** Three ways, all
+formoxus's, each error at the token the dev wrote, each pinned by a
+trybuild golden:
+
+1. **The macro's own parsing:** an unknown key, with a near miss offered;
+   a key or a field written twice; anything declared on `id`; `flexible`
+   without `type: "object"`; a key given the wrong kind of value.
+2. **A borrow of each named field,** `|m: &QuestionNumber| &m.number`,
+   compiled and never called: a misspelled field is rustc's E0609, with
+   its own "a field with a similar name exists"; a private field is E0616;
+   a model that is not a struct, or has no `id`, is E0609 on `id`; and a
+   typed borrow (`fn(&M) -> &Ref<M>`) makes an `id` of another type
+   rustc's E0308.
+3. **`const _` items that read the shape,** which `cargo check` evaluates,
+   so rust-analyzer shows them too (formoxus's `field_kind.rs` says why a
+   free `const` item and not a `const {}` block in a generic function):
+   `computed` on a field `cet-storage` does not mark `computed`; a
+   `computed` field with no `computed` key, at the model's name; `index`
+   on a `unique` field; and `on_delete` on a field that holds no `Ref`.
+
+Left to startup, when `StorageSpec::build` runs (AO): `cet` keys that
+cannot hold together (`cet`'s own check); what an enum's variants hold,
+for `on_delete`, since a variant's field type is behind a function pointer,
+which a `const` cannot call; everything `.build()` already refuses (a type
+the walk cannot store, a `Ref` to a model with no table, two tables with
+one name); and mistakes inside the SurrealQL strings, which only the
+database finds, when it loads the schema. So apcsp keeps one test that
+builds its `Storage`, and those fail in CI, not when deployed.
+
+surreal-table's goldens (`reference/surreal-table/tests/ui/`) all still
+have a counterpart: `derived_on_enum`, `tuple_struct`, `missing_id_field`
+and `id_wrong_type` are the borrow's; `unknown_attributes` the parser's;
+`field_index_and_unique` a `const` check's; and `generic_struct` is a
+model written with its arguments (`Page<u8>`). The three about derives
+(`missing_surreal_value_derive`, `field_type_not_surreal_value`,
+`shadowed_record_id`) have none, since there is no derive.
+
+**AM. `tables!` names the storage crate's own type. DECIDED (Todd: "like
+formoxus's `types!`").** The storage crate declares it once:
+
+```rust
+// apcsp's storage crate, src/lib.rs
+ithell::tables! {
+    /// apcsp's tables.
+    pub struct Apcsp;
+}
+
+// in each module that declares tables
+use crate::Apcsp as IthellTables;
+```
+
+`table!` uses whatever `IthellTables` is in scope, as `form!` uses
+`FormoxusTypes`. Without one, the error is rustc's E0425 ("cannot find
+type `IthellTables` in this scope"), at the model's name, pinned by a
+golden. `tables!`
+declares the struct and implements Ithell's trait `Tables` for it, so
+nothing else can stand in. It also holds the crate's conversions (AQ).
+
+**AN. `table!` implements `HasTable<S>` for the model. DECIDED (Todd).**
+
+```rust
+// what table! { Teacher } emits, beside the rest
+impl ::ithell::HasTable<IthellTables> for Teacher {
+    fn table() -> &'static ::ithell::Table<Teacher> { … }  // built once, on first use
+}
+
+// apcsp's helpers
+fn create<T: HasTable<Apcsp>>(…) { … T::table().name() … }
+Teacher::table().name()   // "teacher"
+```
+
+This replaces apcsp's `T::table()` from `SurrealTable`. Rule 1 holds:
+the impl is written in the storage crate, so the model's crate does not
+depend on Ithell. The orphan rule allows the impl even though neither the
+trait nor the model is the storage crate's, because the crate's own type is
+the trait's parameter (RFC 2451); a plain `impl ithell::HasTable for
+Teacher` there would be E0117. Checked with rustc 2026-12-08: a concrete
+call (`Teacher::table()`) picks the one impl without help, and a helper
+generic over `T: HasTable<Apcsp>` can call `T::table()`. What it buys over
+a lookup on `Storage`: a helper given a model with no table does not
+compile, and box 9's queries can take the same bound. A model declared
+twice for one `S` is rustc's E0119 (conflicting implementations), so that
+moves from `.build()` to compile time.
+
+**AO. Every table is registered, and `StorageSpec` gathers one `S`'s.
+DECIDED.** `table!` submits its table to `inventory` with its `S`, and
+`StorageSpec::with_linked_tables::<S>()` adds every table registered for
+`S` and linked into the binary, sorted by table name, so the first problem
+`.build()` reports is the same every run. The name is Todd's ("Fine");
+the type parameter was added after he agreed it, and he agreed that too:
+one binary can hold several sets of tables (ithell's own test binaries,
+and any app with two databases), and a schema is one set's. It also adds
+`S`'s conversions, from `tables!` (AQ). apcsp's storage crate keeps one
+`Storage`, built once:
+
+```rust
+pub static STORAGE: LazyLock<Storage> = LazyLock::new(|| {
+    StorageSpec::new().with_linked_tables::<Apcsp>().build()
+});
+```
+
+This revises box 5's plan for box 7 (after T): no `Storage::registered()`
+and no `conversion!`, since AD's conversions are generic functions, which
+`inventory` cannot hold, and `tables!` holds them instead; and AB's
+generator calls `STORAGE.schema()`. E's trap is unchanged:
+the binary must link the storage crate and use something from it, or the
+linker drops its registrations.
+
+**AP. The crates. DECIDED.** A proc macro must live in a crate of its own:
+`ithell-macros`, in this workspace, with the workspace lints, re-exported
+as `ithell::table!` and `ithell::tables!`; a storage crate depends on
+`ithell` alone. `ithell` gains `inventory`, re-exported as
+`ithell::__private::inventory` with the `const fn`s AL's checks call, so
+the storage crate does not depend on it either. Generated code names every
+item by its full path from the module that defines it (`::ithell::…`), as
+formoxus's does. The goldens are in `ithell/tests/ui/`.
+
+**AQ. `tables!` holds the crate's conversions. DECIDED (Todd, 2026-12-08),
+as `types!` holds formoxus's entries.**
+
+```rust
+ithell::tables! {
+    /// apcsp's tables.
+    pub struct Apcsp;
+    Language => String { write: language_code, read: language_from_code },
+}
+```
+
+Each entry is `T => R { write: …, read: … }`, the arguments of
+`with_conversion::<T, R>(write, read)` (AD), any expression of those
+types, so a path to a function or a closure that captures nothing. The
+expansion implements `Tables` for the struct with a hidden method that
+makes those `with_conversion` calls, and `with_linked_tables::<S>()` calls
+it, so one call adds `S`'s tables and its conversions. The name stays: a
+conversion is part of the set `tables!` declares. `with_conversion` itself
+stays on `StorageSpec` for a dev who uses the builder. The keys are named,
+not positional (the first sketch was `Language => String(language_code,
+language_from_code)`): two functions of one shape in a row are easy to
+swap when reading, and `String(…)` parses as a type with `Fn`-style
+arguments, so the parser would have had to take it apart. What is a
+compile error: an unknown or missing key, or one written twice (the
+parser's); a function of the wrong type (rustc's E0308, at the function,
+from `with_conversion`'s signature); and one `T` written twice with the
+same tokens (the parser's). The same `T` spelled two ways
+(`Language`, `crate::Language`), or converted in `tables!` and by a
+`with_conversion` call as well, is `StorageSpec`'s "written twice" panic,
+at startup. What `.build()` checks about `R` (AD) is unchanged.
 
 ## How the decisions were reached
 

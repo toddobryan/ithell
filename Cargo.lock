@@ -2256,9 +2256,22 @@ dependencies = [
  "facet-reflect",
  "googletest",
  "heck",
+ "inventory",
+ "ithell-macros",
  "surrealdb",
  "surrealdb-types",
  "tokio",
+ "trybuild",
+]
+
+[[package]]
+name = "ithell-macros"
+version = "0.1.0"
+dependencies = [
+ "googletest",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]

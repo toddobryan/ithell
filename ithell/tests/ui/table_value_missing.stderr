@@ -1,0 +1,5 @@
+error: `assert` takes a value: `assert: "…"`
+  --> tests/ui/table_value_missing.rs:18:21
+   |
+18 |         number => { assert },
+   |                     ^^^^^^

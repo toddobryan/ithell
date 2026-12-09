@@ -6,7 +6,12 @@ resolver = "2"
 # (`../ithell/reference/surreal-table`) and no longer has its own copy, so a
 # fix apcsp needs is made here. They are deleted once apcsp has moved onto
 # `ithell` (ITHELL_PLAN.md box 12).
-members = ["ithell", "reference/surreal-table", "reference/surreal-table-macros"]
+members = [
+    "ithell",
+    "ithell-macros",
+    "reference/surreal-table",
+    "reference/surreal-table-macros",
+]
 
 # For the published crates. The reference crates keep their own fields.
 [workspace.package]
@@ -64,6 +69,16 @@ surrealdb = { version = "4.0.2", default-features = false, features = ["kv-mem"]
 # To run those tests: the SDK is async. apcsp's version and features.
 tokio = { version = "1.52.3", features = ["macros", "rt"] }
 trybuild = { version = "1.0.116" }
+# `table!` registers each table, so a `Storage` can be built from every table
+# linked into the binary (ITHELL_DECISIONS AO). The version surreal-table
+# uses, so apcsp's build holds one `inventory` while both are in it.
+inventory = { version = "0.3" }
+# `ithell-macros`, the proc macros (`table!`, `tables!`). syn 3, as
+# surreal-table-macros and formoxus-macros use.
+syn = { version = "3", features = ["full"] }
+quote = { version = "1" }
+proc-macro2 = { version = "1" }
+ithell-macros = { path = "ithell-macros", version = "0.1.0" }
 # The same versions as cet's: two minor versions of facet are two unrelated
 # `Facet` traits, and a model's shape from one cannot be read by the other.
 # No features on `facet`, as in cet; `facet-reflect` without its default

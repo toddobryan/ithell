@@ -1,0 +1,5 @@
+error: unknown key `indx`. Did you mean `index`?
+  --> tests/ui/table_unknown_key_near_miss.rs:18:21
+   |
+18 |         number => { indx },
+   |                     ^^^^

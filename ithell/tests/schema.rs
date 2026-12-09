@@ -635,7 +635,7 @@ fn no_tables_is_an_empty_schema() {
 /// as that size, not as the `int` the walk reads. So every integer is an
 /// `int`, with its type's range as an `ASSERT` (the oracle gives `number`,
 /// which takes 1.5, for any but `i64`). A `u64` past `i64::MAX` cannot be
-/// stored (`schema_db.rs`).
+/// stored (below, loaded into SurrealDB).
 #[derive(Facet, Clone, Debug, PartialEq)]
 struct Ints {
     id: Ref<Ints>,
@@ -769,7 +769,7 @@ struct Maps {
 
 /// A map is an `object`, and a field holding one anywhere is `FLEXIBLE`:
 /// without it, a schemafull table refuses the map's keys, since nothing
-/// defines them (`schema_db.rs`). `FLEXIBLE` leaves an object literal
+/// defines them (below, loaded into SurrealDB). `FLEXIBLE` leaves an object literal
 /// around the map as strict as before.
 #[gtest]
 fn a_field_holding_a_map_is_flexible() {
@@ -1238,7 +1238,7 @@ struct Measured {
 }
 
 /// Text is not empty, then its lengths, in characters as cet counts them
-/// (`schema_db.rs` shows `string::len` agrees); `pattern` is the app's
+/// (the tests that load the schema show `string::len` agrees); `pattern` is the app's
 /// (decision F). An `Option`'s parts hold only when it is not `NONE`.
 #[gtest]
 fn text_and_collections_are_asserted() {

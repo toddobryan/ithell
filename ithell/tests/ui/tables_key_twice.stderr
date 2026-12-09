@@ -1,0 +1,5 @@
+error: `write` is written twice
+  --> tests/ui/tables_key_twice.rs:17:39
+   |
+17 |     Language => String { write: code, write: code, read: language },
+   |                                       ^^^^^

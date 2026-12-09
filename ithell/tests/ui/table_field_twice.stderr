@@ -1,0 +1,5 @@
+error: `number` is written twice; put all its keys in one `{ … }`
+  --> tests/ui/table_field_twice.rs:19:9
+   |
+19 |         number => { assert: "$value > 0" },
+   |         ^^^^^^

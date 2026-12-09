@@ -1,0 +1,5 @@
+error: `type` takes a string of SurrealQL: `type: "…"`
+  --> tests/ui/table_value_not_a_string.rs:19:27
+   |
+19 |         number => { type: int },
+   |                           ^^^

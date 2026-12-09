@@ -1,6 +1,6 @@
 # ITHELL_PLAN: building Ithell, and moving apcsp onto it
 
-**Status: 2026-12-06, boxes 1 to 4 done; box 5 next.** Every decision this plan builds on is
+**Status: 2026-12-08, boxes 1 to 6 done; box 7 built (`TABLE_PLAN.md`), awaiting Todd's review.** Every decision this plan builds on is
 in `ITHELL_DECISIONS.md`, by its letter (A to M) and its probe findings
 (box 2's 1 to 5, J's 5 and 6). This plan is the work: the boxes in order,
 each one small enough to finish and merge on its own.
@@ -133,7 +133,12 @@ the order.
   is left, is `ITHELL_DECISIONS.md` "What building box 6 found" and the
   list after it. `just ci` green, 251 tests.
 
-- [ ] **7.** **`table!`,** per decisions A and E: a function-like macro in
+- [ ] **7.** **`table!`,** per decisions A and E. BUILT 2026-12-08 by
+  Claude, committed 2026-12-09, awaiting Todd's review (`TABLE_PLAN.md` box 9).
+  DECIDED 2026-12-08 as
+  `ITHELL_DECISIONS.md` AJ to AQ (with `tables!`, `HasTable<S>` and
+  `StorageSpec::with_linked_tables::<S>()`), and built in the boxes of
+  `TABLE_PLAN.md`, by Claude at Todd's request. The original scope: a function-like macro in
   the storage crate, written beside the model's crate rather than in it,
   that expands to the builder of box 4. Its value over the builder is that
   a misspelled field or an unknown key is a compile error at the token,
@@ -154,7 +159,9 @@ the order.
   many by id, update and delete, each converting through box 5's walk, and
   one entry point that runs any SurrealQL with its values bound through the
   walk and its results read back through it. Creating sends the model
-  without its `computed` fields, and reading fills them in (H). A write
+  without its `computed` fields, and reading fills them in (H). Each
+  query on a table's model can take `T: HasTable<S>` (AN), so a type with
+  no table does not compile. A write
   the schema refuses (an `ASSERT`, a `UNIQUE` index, `ON DELETE REJECT`)
   comes back as an error naming the field and the rule, never a panic, so
   the app can show it on the form: the email rule depends on it, since

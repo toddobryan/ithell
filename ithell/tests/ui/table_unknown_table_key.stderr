@@ -1,0 +1,5 @@
+error: unknown key `nmae`. Did you mean `name`?
+  --> tests/ui/table_unknown_table_key.rs:17:9
+   |
+17 |         nmae: "questions",
+   |         ^^^^

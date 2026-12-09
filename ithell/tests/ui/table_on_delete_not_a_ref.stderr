@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `Question`'s `number` holds no `Ref`, and `on_delete` applies only to a `Ref`, an `Option`, `Vec` or set of one, or an enum whose every variant holds only a `Ref`
+  --> tests/ui/table_on_delete_not_a_ref.rs:18:21
+   |
+18 |         number => { on_delete: reject },
+   |                     ^^^^^^^^^ evaluation of `_` failed here

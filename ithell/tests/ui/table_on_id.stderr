@@ -1,0 +1,5 @@
+error: `id` is `Question`'s record id, and nothing is declared on it
+  --> tests/ui/table_on_id.rs:17:9
+   |
+17 |         id => { index },
+   |         ^^

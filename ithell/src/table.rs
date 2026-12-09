@@ -309,7 +309,7 @@ impl<M: Facet<'static>> Default for TableSpec<M> {
 }
 
 /// What a declaration says about one field.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct FieldSpec {
     pub(crate) field: &'static Field,
     /// What the model says about it, read once from its `cet` keys.
@@ -356,7 +356,7 @@ impl FieldSpec {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct TableEntry {
     pub(crate) model: &'static Shape,
     pub(crate) name: String,
@@ -370,6 +370,16 @@ pub(crate) struct TableEntry {
 pub struct Table<M> {
     pub(crate) entry: TableEntry,
     _model: PhantomData<fn() -> M>,
+}
+
+// By hand: a derive would require `M: Clone`, which a table does not need.
+impl<M> Clone for Table<M> {
+    fn clone(&self) -> Self {
+        Self {
+            entry: self.entry.clone(),
+            _model: PhantomData,
+        }
+    }
 }
 
 impl<M> Table<M> {

@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `Question`'s `slug` is `cet_storage::unique`, which indexes it already
+  --> tests/ui/table_index_on_unique.rs:20:19
+   |
+20 |         slug => { index },
+   |                   ^^^^^ evaluation of `_` failed here

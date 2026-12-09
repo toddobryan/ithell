@@ -1,0 +1,5 @@
+error: unknown key `default`: a field's keys are `type`, `flexible`, `computed`, `assert`, `index` and `on_delete`
+  --> tests/ui/table_unknown_key_far.rs:18:21
+   |
+18 |         number => { default: 3 },
+   |                     ^^^^^^^

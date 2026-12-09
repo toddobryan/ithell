@@ -32,10 +32,19 @@ chrono = { workspace = true }
 heck = { workspace = true }
 # SurrealDB's `Value`, which the walk writes and reads, and `RecordId`.
 surrealdb-types = { workspace = true }
+# `table!` and `tables!` (ITHELL_DECISIONS AJ to AQ), re-exported.
+ithell-macros = { workspace = true }
+# Each `table!` registers its table here; `StorageSpec::with_linked_tables`
+# reads them (AO). Re-exported in `__private`, so a storage crate does not
+# depend on it.
+inventory = { workspace = true }
 
 [dev-dependencies]
 googletest = { workspace = true }
-# `tests/schema_db.rs`: the schema loaded into an embedded SurrealDB, to show
+# `tests/schema.rs`: the schema loaded into an embedded SurrealDB, to show
 # it is accepted and enforces what it says (decision AH).
 surrealdb = { workspace = true }
 tokio = { workspace = true }
+# `tests/compile_fail.rs`: the goldens of `table!`'s and `tables!`'s compile
+# errors, in `tests/ui/`.
+trybuild = { workspace = true }

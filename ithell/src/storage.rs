@@ -76,7 +76,7 @@ pub use problem::{ReadError, WriteError};
 /// code, is given a [`with_conversion`](Self::with_conversion).
 #[derive(Debug)]
 pub struct StorageSpec {
-    tables: Vec<TableEntry>,
+    pub(crate) tables: Vec<TableEntry>,
     conversions: HashMap<ConstTypeId, Conversion>,
 }
 

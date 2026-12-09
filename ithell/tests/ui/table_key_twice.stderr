@@ -1,0 +1,11 @@
+error: `name` is written twice
+  --> tests/ui/table_key_twice.rs:19:9
+   |
+19 |         name: "b",
+   |         ^^^^
+
+error: `index` is written twice
+  --> tests/ui/table_key_twice.rs:20:28
+   |
+20 |         number => { index, index },
+   |                            ^^^^^

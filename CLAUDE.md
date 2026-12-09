@@ -16,14 +16,19 @@ design reasoning these notes link to).
 ## Workspace layout
 
 ```
-ithell/      — the crate: TableSpec (box 4), StorageSpec/Storage (box 5),
-               Storage::schema (box 6).
-reference/   — surreal-table and surreal-table-macros, moved from apcsp
-               `db60c9b` (2026-12-05) to read beside the replacement. apcsp
-               depends on them here by path and has no copy of its own, so
-               a fix apcsp needs is made here; nothing else changes in them.
-               Deleted at the end (plan box 7). Workspace lints do not apply
-               to them.
+ithell/        — the crate: TableSpec (box 4), StorageSpec/Storage (box 5),
+                 Storage::schema (box 6), HasTable/Tables and the registry
+                 (box 7); `src/private.rs` is `__private`, what generated
+                 code calls.
+ithell-macros/ — the proc macros `table!` and `tables!` (box 7),
+                 re-exported by `ithell`. Their goldens are in
+                 `ithell/tests/ui/`, since they need `ithell` to expand.
+reference/     — surreal-table and surreal-table-macros, moved from apcsp
+                 `db60c9b` (2026-12-05) to read beside the replacement. apcsp
+                 depends on them here by path and has no copy of its own, so
+                 a fix apcsp needs is made here; nothing else changes in them.
+                 Deleted at the end (plan box 12). Workspace lints do not
+                 apply to them.
 ```
 
 ## Rules a change here must keep
@@ -52,7 +57,11 @@ reference/   — surreal-table and surreal-table-macros, moved from apcsp
   `Storage`) split into boxes of its own, 2026-12-07; all done.
 - Box 6 (the schema, ITHELL_DECISIONS AB to AI) is done (2026-12-07),
   with `with_conversion::<T, R>` (AD) first; what the database settled is
-  ITHELL_DECISIONS "What building box 6 found". Next is box 7, `table!`.
+  ITHELL_DECISIONS "What building box 6 found".
+- Box 7 (`table!`, `tables!`, `HasTable<S>`, ITHELL_DECISIONS AJ to AQ)
+  is built (2026-12-08, by Claude, `TABLE_PLAN.md`), awaiting Todd's
+  review. Next is box 8, `relation!`, whose API is agreed
+  with Todd before any code (`.claude/memory/next_session.md`).
 
 ## How Todd works
 

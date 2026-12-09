@@ -1,11 +1,81 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-08: with_conversion::<T,R> (AD) and box 6 (Storage::schema) BUILT by Claude and COMMITTED; is_email kept (box 9 must return refused saves as field errors). NEXT: box 7 table!, agree its API first"
+description: "HANDOFF. 2026-12-09: box 7 (table!/tables!/HasTable) COMMITTED + pushed, ci green 269; Todd reviews (TABLE_PLAN box 9); NEXT agree relation! API (box 8)"
 metadata:
   type: project
 ---
 
-## ▶ 2026-12-08: AD and box 6 BUILT and COMMITTED
+## ▶ 2026-12-09: box 7 COMMITTED + PUSHED; pick up at school here
+
+Todd: "Commit and push. And add context so I can pick this up at
+school." Box 7 is committed as built (nothing changed since the build
+below). On the other machine:
+
+1. `git pull` here, and in `../cet` and `../formoxus` too (path deps).
+   Run `just hooks` if that clone has never had it.
+2. Toolchain: `rust-toolchain.toml` pins 1.100.1 + rust-src; rustup
+   installs it. Missing rust-src flips goldens (toolchain_pin_and_goldens).
+3. First `just ci` is slow: embedded SurrealDB (kv-mem) takes minutes,
+   and trybuild's first run of 28 goldens about 3 more. Expect 269
+   tests + 5 doctests green; a golden diff there means a toolchain
+   mismatch, not a bug.
+4. Where things are: `TABLE_PLAN.md` (boxes 1-8 done; "What changed
+   while building" has 7 items; Todd was told 5 as (a)-(e)); decisions AJ-AQ in
+   ITHELL_DECISIONS.md; the grammar is the doc on `table!` in
+   `ithell-macros/src/lib.rs`; runtime in `ithell/src/linked.rs` and
+   `ithell/src/private.rs`; tests `ithell/tests/table_macro.rs` and
+   `ithell/tests/ui/` (each golden's comment says what it must show).
+
+Still open:
+
+1. TABLE_PLAN box 9: Todd's review of box 7. It was committed before
+   review at his word; review findings become follow-up commits.
+2. NEXT box 8, `relation!` (ITHELL_PLAN 8, decision G): edge table,
+   `TYPE RELATION IN A OUT B [ENFORCED]`, endpoints `r#in: Ref<A>` and
+   `out: Ref<B>` (facet reports `in`, no rename). PROPOSE its API to
+   Todd first (as table! went: proposal, lettered questions, then
+   RELATION_PLAN-style boxes); no code until he agrees. Open points to
+   raise: is it `relation! { Edge: A -> B { … } }` or keys `in`/`out`;
+   does it share table!'s field grammar (likely yes, one parser); is
+   `enforced` a bare flag; does it register through the same
+   `HasTable<S>` + inventory; checks that `r#in`/`out` exist and are
+   `Ref<A>`/`Ref<B>` (const decl_id compare, as `is_ref` does).
+
+## 2026-12-08 (evening): box 7 BUILT, ci green 269
+
+Todd: "Go." Built TABLE_PLAN boxes 1-8: crate `ithell-macros` (syn 3),
+`ithell/src/linked.rs` (Tables, HasTable, Registration via inventory,
+with_linked_tables), `ithell/src/private.rs` (`__private`: const fns
+shape_of/facet_name/has_storage_key/computed_without_expression/
+takes_on_delete, `Message` buffer for const panics naming a field).
+Tests: tests/table_macro.rs 12, 28 goldens in tests/ui (compile_fail.rs),
+6 macro unit tests. Changes while building: TABLE_PLAN "What changed"
+(E0425 not E0412; PhantomData use on parse errors; tables! adds no
+derive). Box 9 = Todd's review; commit only when told.
+
+## 2026-12-08 (later): box 7 `table!` DECIDED, plan written
+
+Todd agreed the API over three replies; Claude builds it ("You'll
+probably get stuck writing it"). Decisions ITHELL_DECISIONS AJ-AQ, boxes
+TABLE_PLAN.md 1-9 (box 9 Todd's review). Key points:
+
+1. `table! { Model { key: v, field => { key: v, flag } } }` or bare
+   `table! { Model }`; bare flags `index`/`flexible`/`schemaless` (Todd);
+   fields by RUST name, mapped to facet name in const (Todd).
+2. A field not named is still stored and defined: Todd worried about
+   this; my "left out" meant left out of the MACRO only.
+3. `ithell::tables! { pub struct Apcsp; }` + `use crate::Apcsp as
+   IthellTables;` (like formoxus's types!/FormoxusTypes, Todd's pick).
+4. `table!` emits `impl HasTable<IthellTables> for M` (orphan-legal via
+   the local marker, RFC 2451; rule 1 is about the MODEL crate, I had
+   wrongly cited it against a trait impl). Replaces apcsp's `T::table()`.
+5. `StorageSpec::with_linked_tables::<S>()` (Todd named it; the `<S>` is
+   mine, Todd OK'd it); no `Storage::registered()`, no `conversion!`.
+6. AQ (Todd: "let's do d now"): `tables!` holds conversions,
+   `Language => String { write: f, read: g },`; with_linked_tables adds
+   them. Todd approved AJ-AQ and (a)-(c); NEXT build TABLE_PLAN box 1.
+
+## 2026-12-08: AD and box 6 BUILT and COMMITTED
 
 Todd 2026-12-08: keep SurrealDB's `string::is_email` (the more correct
 rule) as long as a refused save is handled; box 9 now says so. Then

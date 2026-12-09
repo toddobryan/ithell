@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `Question`'s `created_at` is `cet_storage::computed`, so the database sets it, but no expression says how; add `created_at => { computed: "…" }`
+  --> tests/ui/table_computed_missing.rs:21:18
+   |
+21 | ithell::table! { Question }
+   |                  ^^^^^^^^ evaluation of `_` failed here

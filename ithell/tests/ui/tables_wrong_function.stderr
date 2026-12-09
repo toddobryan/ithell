@@ -1,0 +1,17 @@
+error[E0308]: mismatched types
+  --> tests/ui/tables_wrong_function.rs:17:33
+   |
+15 | / ithell::tables! {
+16 | |     pub struct Tests;
+17 | |     Language => String { write: code, read: language },
+   | |                                 ^^^^ expected fn pointer, found fn item
+18 | | }
+   | |_- arguments to this method are incorrect
+   |
+   = note: expected fn pointer `for<'a> fn(&'a Language) -> std::string::String`
+                 found fn item `for<'a> fn(&'a Language) -> u32 {code}`
+note: method defined here
+  --> src/storage.rs
+   |
+   |     pub fn with_conversion<T: Facet<'static>, R: Facet<'static>>(
+   |            ^^^^^^^^^^^^^^^

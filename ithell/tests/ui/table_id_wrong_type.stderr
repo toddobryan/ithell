@@ -1,0 +1,8 @@
+error[E0308]: mismatched types
+  --> tests/ui/table_id_wrong_type.rs:16:18
+   |
+16 | ithell::table! { Question }
+   |                  ^^^^^^^^ expected `&Ref<Question>`, found `&Option<Ref<Question>>`
+   |
+   = note: expected reference `&Ref<Question>`
+              found reference `&std::option::Option<Ref<Question>>`

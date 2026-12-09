@@ -1,0 +1,5 @@
+error: `flexible` needs `type: "object"`, since only an object can be flexible
+  --> tests/ui/table_flexible_without_object.rs:20:19
+   |
+20 |         data => { flexible },
+   |                   ^^^^^^^^

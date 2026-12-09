@@ -1,0 +1,5 @@
+error: `index` takes no value: write `index` alone
+  --> tests/ui/table_flag_given_a_value.rs:18:28
+   |
+18 |         number => { index: true },
+   |                            ^^^^

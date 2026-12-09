@@ -1,0 +1,5 @@
+error[E0609]: no field `id` on type `&Status`
+  --> tests/ui/table_on_an_enum.rs:16:18
+   |
+16 | ithell::table! { Status }
+   |                  ^^^^^^ unknown field

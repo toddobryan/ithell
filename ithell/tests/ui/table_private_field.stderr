@@ -1,0 +1,5 @@
+error[E0616]: field `number` of struct `Question` is private
+  --> tests/ui/table_private_field.rs:20:9
+   |
+20 |         number => { index },
+   |         ^^^^^^ private field

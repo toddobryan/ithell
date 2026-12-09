@@ -1,0 +1,25 @@
+[package]
+name = "ithell-macros"
+description = "Proc macros for ithell: table! and tables!. Not useful on its own; depend on `ithell` instead"
+keywords = ["surrealdb", "facet", "macros"]
+categories = ["database"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true
+
+[dependencies]
+syn = { workspace = true }
+quote = { workspace = true }
+proc-macro2 = { workspace = true }
+
+[dev-dependencies]
+googletest = { workspace = true }

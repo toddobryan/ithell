@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `Question`'s `created_at` is not `cet_storage::computed`. A field the database sets must say so on the model: add `#[facet(cet_storage::computed)]` to it
+  --> tests/ui/table_computed_not_marked.rs:19:25
+   |
+19 |         created_at => { computed: "time::now()" },
+   |                         ^^^^^^^^ evaluation of `_` failed here

@@ -1,6 +1,6 @@
 ---
 name: models-stay-plain
-description: "Todd 2026-11-25, REVISED 2026-12-07: no ithell::/formoxus:: (consumer-named) attributes on models; attributes only from vocabulary crates naming no consumer: cet, cet-storage"
+description: "Todd 2026-11-25, REVISED 2026-12-07: no ithell::/formoxus:: (consumer-named) attributes on models; attributes only from vocabulary crates naming no consumer: cet, cet-storage. An impl written in the LAYER crate is fine (2026-12-08)"
 metadata:
   type: feedback
 ---
@@ -35,3 +35,11 @@ function-like (call-site expansion) exists to avoid ([[storage-separate-from-mod
 model type for one consumer's sake, stop and find the layer-side route (registry
 keyed by `Shape`, call-site macro, local wrapper type). Ask "would any other
 consumer care about this fact?" before proposing it on the model.
+
+**Clarified 2026-12-08 (Todd, ITHELL_DECISIONS AN):** the rule is about
+what is written in the MODEL's crate. A trait impl written in the layer's
+crate (`impl ithell::HasTable<Apcsp> for Teacher` in apcsp's storage
+crate, emitted by `table!`) leaves the model plain and is allowed. I had
+cited rule 1 against it, wrongly; Todd asked "why couldn't we impl some
+trait on each model". The real limit there is the orphan rule, which a
+crate-local marker type as the trait's parameter gets around (RFC 2451).
