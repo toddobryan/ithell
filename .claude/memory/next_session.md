@@ -5,7 +5,14 @@ metadata:
   type: project
 ---
 
-## ▶ 2026-12-09 (late night): AX-AZ DECIDED, apcsp move STARTED
+## ▶ 2026-12-10: the move's live handoff is in APCSP's memory
+
+apcsp-dioxus `.claude/memory/ithell.md`, end ("HANDOFF ... school"):
+branch `ithell` there, Todd in plan box 3. Nothing pending here until
+plan box 7 (get/get_many/QueryError). Apcsp's decision H (PROPOSED) would
+be an Ithell feature: a projection written from the read type's shape.
+
+## 2026-12-09 (late night): AX-AZ DECIDED, apcsp move STARTED
 
 Todd: a/b/c yes (AY "probably for all time"), apcsp A-F yes (A rider:
 look for Ithell calls that replace raw SurrealQL), D corrected (models
