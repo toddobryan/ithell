@@ -1,9 +1,29 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-10: #[facet(default)] read (has_default), with cet K; defaults SETTLED at home (cet L); BA built + pushed, Todd to review; apcsp move on apcsp branch `ithell`"
+description: "HANDOFF. 2026-12-10: get/get_many decided (BB) + tests/query.rs written (red until Todd's runtime); #[facet(default)] read (has_default), with cet K; defaults SETTLED at home (cet L); BA built + pushed, Todd to review; apcsp move on apcsp branch `ithell`"
 metadata:
   type: project
 ---
+
+## ▶ 2026-12-10 (home, later): box 7 tests WRITTEN, Todd's runtime next
+
+Pushed cet/ithell/apcsp defaults + box 6. Todd decided E1-E6 (recorded as
+ithell ITHELL_DECISIONS BB): get/get_many need only `T: Facet<'static>`;
+trait = `ithell::Executor` (Todd preferred `Connection` only if devs never
+see the SDK's; they would, it's the engine `C`); get_many = DB semantics
+(order kept, missing skipped, duplicates repeated, probed on 4.0.2);
+QueryError pub enum Database/Write/Read(/Refused box 8), Display = inner,
+From each, Send+Sync. ithell: surrealdb now a plain dep (workspace entry
+without kv-mem; dev-dep adds kv-mem); cargo warns "unused dependency"
+until the runtime uses it. `ithell/tests/query.rs`: 17 tests, compile
+errors are ONLY the missing `Executor`/`QueryError` imports (then rustc
+will type-check the rest). Walk messages pinned there were verified
+against the existing walk with a throwaway test (deleted). Big-stack
+thread pattern: googletest's expect_that! only counts on the test thread,
+so the DB work returns values and the test asserts after. Committed in
+ithell, NOT pushed (red main until Todd's code). NEXT: Todd writes
+get/get_many/QueryError/Executor; then the apcsp stores on top.
+
 
 ## ▶ 2026-12-10 (latest): `#[facet(default)]` READ, built by Claude at Todd's ask
 

@@ -32,6 +32,10 @@ chrono = { workspace = true }
 heck = { workspace = true }
 # SurrealDB's `Value`, which the walk writes and reads, and `RecordId`.
 surrealdb-types = { workspace = true }
+# The queries (decision AY, "probably for all time"): each is SurrealQL text
+# with bound `Value`s, sent through the SDK's `query` on a `Surreal<C>` or a
+# `Transaction<C>` (AX's `Executor`).
+surrealdb = { workspace = true }
 # `table!` and `tables!` (ITHELL_DECISIONS AJ to AQ), re-exported.
 ithell-macros = { workspace = true }
 # Each `table!` registers its table here; `StorageSpec::with_linked_tables`
@@ -41,9 +45,9 @@ inventory = { workspace = true }
 
 [dev-dependencies]
 googletest = { workspace = true }
-# `tests/schema.rs`: the schema loaded into an embedded SurrealDB, to show
-# it is accepted and enforces what it says (decision AH).
-surrealdb = { workspace = true }
+# `tests/schema.rs` and `tests/query.rs`: an embedded, in-memory SurrealDB,
+# to load the schema into (decision AH) and run the queries against.
+surrealdb = { workspace = true, features = ["kv-mem"] }
 tokio = { workspace = true }
 # `tests/compile_fail.rs`: the goldens of `table!`'s and `tables!`'s compile
 # errors, in `tests/ui/`.

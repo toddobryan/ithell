@@ -1298,6 +1298,40 @@ matches `user_username_unique` and `user_email_unique`, but the indexes are
 named `uq_user_username` and `uq_user_email`, so "username already
 exists" never fires.
 
+**BB. `get` and `get_many`, in detail. DECIDED (Todd, 2026-12-10;
+E1 to E6 in apcsp-dioxus's session).** Pinned by `tests/query.rs`.
+
+1. **Signatures.** Async methods on `Storage`, needing only
+   `T: Facet<'static>`, not AN's `HasTable<S>`: binding the `Ref` goes
+   through the write walk, which finds `T`'s table in the `Storage` (and
+   refuses a type with none), and `HasTable<S>` would make every caller
+   name `S`, which Rust cannot infer.
+   `get(&self, db: &impl Executor, id: &Ref<T>) -> Result<Option<T>, QueryError>`;
+   `get_many(&self, db: &impl Executor, ids: &[Ref<T>]) -> Result<Vec<T>, QueryError>`.
+2. **`Executor`** is AX's connection trait, implemented for `Surreal<C>`
+   and `Transaction<C>`. Not `Connection`: that is the SDK's name for the
+   engine, the `C` in `Surreal<C>`, and Ithell's impl would read `impl<C:
+   surrealdb::Connection> ithell::Connection for Surreal<C>`. (Todd
+   preferred `Connection` if a dev would never see the SDK's; Ithell's
+   own code and docs would, so `Executor`, sqlx's name for the idea.)
+3. **`get_many` does what `SELECT * FROM $ids` does** (probed on 4.0.2):
+   the ids' order, a missing id skipped, a repeated id read twice; no ids,
+   an empty `Vec`. apcsp's `by_ids` did the same through the SDK's
+   `select`.
+4. **`QueryError`** is a public enum: `Database(surrealdb::Error)`,
+   `Write(WriteError)`, `Read(ReadError)`, and box 8's `Refused`. Its
+   message is the inner error's, unchanged; it is a `std::error::Error`
+   (`Send + Sync + 'static`, for `anyhow`) with `From` for each inner
+   error, so `?` converts.
+5. **The errors:** a `Ref` with no key, or of a type with no table, is
+   `Write`, with the walk's message; a stored row the walk cannot read is
+   `Read`, naming the model's field (`get_many` reads each row as its own
+   `T`, so `` `Course.name` ``, not a place in a list); a missing id is
+   `Ok(None)`; what SurrealDB refuses is `Database`.
+6. **`surrealdb` is a plain dependency** without default features (AY),
+   and `kv-mem` only for the tests. The tests make their rows with raw
+   SurrealQL, so they need nothing but these two calls.
+
 ## The macros' names, revisited
 
 **BA. `storage!` names the set, and `tables!` and `relations!` declare
