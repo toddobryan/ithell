@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-## ▶ 2026-12-10 (later): BA BUILT, committed b9ae816 (not pushed): `storage!`/`tables!`/`relations!`
+## ▶ 2026-12-10 (later): BA BUILT, committed + pushed 64fd5a6: `storage!`/`tables!`/`relations!`
 
 Todd, moving his first models: a column of `table! {}` calls is tedious.
 Decided (ITHELL_DECISIONS BA): `tables!` -> `storage!` (unchanged);
