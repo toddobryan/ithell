@@ -966,7 +966,8 @@ struct FieldDefaults {
 /// Every field's type has a `Default` but `kind`'s. The struct's own
 /// `Default` (which `#[facet(default)]` on it requires) gives `rounds` 5,
 /// a value a missing field does NOT get: facet takes the field's TYPE's
-/// `Default`.
+/// `Default`. (`#[cet::serde]` refuses this hand-written `Default`, cet's
+/// L; the read walk still has to handle a model without that macro.)
 #[derive(Facet, Clone, Debug, PartialEq)]
 #[facet(default)]
 struct StructDefault {
@@ -1092,7 +1093,7 @@ fn a_variants_field_with_a_default_gets_it() {
 }
 
 /// An enum's `#[facet(default)]` fills none of its variants' fields, as in
-/// facet-json.
+/// facet-json. (`#[cet::serde]` refuses it, cet's L.)
 #[derive(Facet, Clone, Debug, PartialEq, Default)]
 #[facet(default)]
 #[repr(u8)]

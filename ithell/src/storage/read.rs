@@ -388,18 +388,23 @@ impl Storage {
 }
 
 /// Whether a missing `field` of `holder` (a struct, or the enum whose
-/// variant holds it) is filled in rather than refused, by facet-json's
-/// rule, so the two agree (and serde, through `#[cet::serde]`):
+/// variant holds it) is filled in rather than refused. serde, as
+/// `#[cet::serde]` writes it, fills the same fields with the same values;
+/// facet-json is not the reference (cet's `REF_AND_REPR_DECISIONS.md`, K, L):
 ///
 /// 1. `#[facet(default)]` on the field: its type's `Default`.
-/// 2. `#[facet(default = expr)]` on the field: `expr`.
+/// 2. `#[facet(default = expr)]` on the field: `expr`. (`#[cet::serde]`
+///    refuses it for now.)
 /// 3. `#[facet(default)]` on `holder`: the FIELD's type's `Default`, if it
 ///    has one, NOT the field's value in `holder`'s `Default` (which is what
 ///    serde's container `default` gives). A field whose type has no
-///    `Default` is still required. On an enum, `#[facet(default)]` fills
-///    no variant's fields: facet-json's does not either.
+///    `Default` is still required. `#[cet::serde]` makes such a struct
+///    derive its `Default`, so the two are the same value; facet-json
+///    reads an empty object as the struct's `Default`, which then agrees.
+///    On an enum, `#[facet(default)]` fills no variant's fields (and
+///    `#[cet::serde]` refuses it there).
 ///
-/// facet also fills in a missing list, map, set or `()` with no attribute
+/// facet-json also fills in a missing list, map, set or `()` with no attribute
 /// at all; Ithell does not, so a field a row lacks by mistake is refused
 /// rather than read as empty (decision Y).
 fn has_default(holder: &Shape, field: &Field) -> bool {
