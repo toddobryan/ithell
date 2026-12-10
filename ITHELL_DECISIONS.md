@@ -662,7 +662,9 @@ needs one:
 8. `http::HeaderMap` and `http::StatusCode`.
 9. `VecDeque`, `LinkedList` and `BinaryHeap`: facet 0.46.5 has no `Facet`
    impl for them, so no model can hold one (found writing the tests).
-10. The derive's `flatten`, `default` and per-variant `value` attributes.
+10. The derive's `flatten` and per-variant `value` attributes. (Its
+   `default` is facet's `#[facet(default)]`, read since 2026-12-10 by
+   facet-json's rule: `has_default` in `storage/read.rs`.)
    `value` was apcsp's way to write `Magnet` as a string, which finding 4
    makes unneeded. facet's own `flatten` and `skip` attributes
    (`skip`, `skip_serializing`, `skip_deserializing`,

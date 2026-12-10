@@ -218,7 +218,11 @@ impl fmt::Display for Problem {
             What::DoesNotFit { number, ty } => {
                 write!(f, "`{path}`: {number} does not fit in a `{ty}`")
             }
-            What::Missing => write!(f, "`{path}`: missing, and only an `Option` field may be"),
+            What::Missing => write!(
+                f,
+                "`{path}`: missing, and only an `Option` field or one with a \
+                 `#[facet(default)]` may be"
+            ),
             What::UnknownField { holder, key } => {
                 write!(f, "`{path}`: `{holder}` has no field `{key}`")
             }

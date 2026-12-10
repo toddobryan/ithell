@@ -658,7 +658,7 @@ fn a_problem_inside_a_conversions_type_is_at_its_path() {
     expect_that!(
         storage().from_value::<Segment>(value),
         err(displays_as(eq(
-            "`Segment.start.y`: missing, and only an `Option` field may be"
+            "`Segment.start.y`: missing, and only an `Option` field or one with a `#[facet(default)]` may be"
         )))
     );
 }
@@ -679,7 +679,7 @@ fn a_missing_field_is_refused_unless_it_is_an_option() {
     expect_that!(
         storage().from_value::<Source>(Value::Object(value)),
         err(displays_as(eq(
-            "`Source.name`: missing, and only an `Option` field may be"
+            "`Source.name`: missing, and only an `Option` field or one with a `#[facet(default)]` may be"
         )))
     );
 }
@@ -947,6 +947,188 @@ fn text_that_is_not_an_email_address_is_refused() {
         storage().from_value::<Question>(Value::Object(value)),
         err(displays_as(eq(
             "`Question.author`: \"bogus\" is not an email address"
+        )))
+    );
+}
+
+// ----- A facet `default` fills in a missing field --------------------------
+
+/// `rounds`' type's `Default` is 0; `bonus`'s expression is 3.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct FieldDefaults {
+    name: String,
+    #[facet(default)]
+    rounds: u32,
+    #[facet(default = 3)]
+    bonus: u8,
+}
+
+/// Every field's type has a `Default` but `kind`'s. The struct's own
+/// `Default` (which `#[facet(default)]` on it requires) gives `rounds` 5,
+/// a value a missing field does NOT get: facet takes the field's TYPE's
+/// `Default`.
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[facet(default)]
+struct StructDefault {
+    rounds: u32,
+    name: String,
+    kind: Kind,
+}
+
+impl Default for StructDefault {
+    fn default() -> Self {
+        Self {
+            rounds: 5,
+            name: "five".to_string(),
+            kind: Kind::Quiz,
+        }
+    }
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[repr(u8)]
+enum Kind {
+    Quiz,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[repr(u8)]
+enum Solid {
+    Square {
+        side: u32,
+        #[facet(default = 1)]
+        depth: u32,
+    },
+}
+
+#[gtest]
+fn a_missing_field_with_a_default_gets_it() {
+    let value = Value::Object(object! { name: "n".to_string() });
+    expect_that!(
+        storage().from_value::<FieldDefaults>(value),
+        ok(eq(&FieldDefaults {
+            name: "n".to_string(),
+            rounds: 0,
+            bonus: 3,
+        }))
+    );
+}
+
+/// NONE is how SurrealDB holds a field a row never had.
+#[gtest]
+fn a_field_with_a_default_stored_as_none_gets_it() {
+    let value = Value::Object(object! {
+        name: "n".to_string(),
+        rounds: Value::None,
+        bonus: Value::None,
+    });
+    expect_that!(
+        storage().from_value::<FieldDefaults>(value),
+        ok(eq(&FieldDefaults {
+            name: "n".to_string(),
+            rounds: 0,
+            bonus: 3,
+        }))
+    );
+}
+
+#[gtest]
+fn a_field_with_a_default_that_is_there_is_read() {
+    let value = Value::Object(object! { name: "n".to_string(), rounds: 7, bonus: 9 });
+    expect_that!(
+        storage().from_value::<FieldDefaults>(value),
+        ok(eq(&FieldDefaults {
+            name: "n".to_string(),
+            rounds: 7,
+            bonus: 9,
+        }))
+    );
+}
+
+/// A default does not make a field take NULL, which is a value.
+#[gtest]
+fn a_field_with_a_default_refuses_null() {
+    let value = Value::Object(object! { name: "n".to_string(), rounds: Value::Null });
+    expect_that!(
+        storage().from_value::<FieldDefaults>(value),
+        err(displays_as(eq(
+            "`FieldDefaults.rounds`: expected a number, found null"
+        )))
+    );
+}
+
+#[gtest]
+fn a_structs_default_gives_each_missing_field_its_types_default() {
+    let value = Value::Object(object! { kind: "Quiz".to_string() });
+    expect_that!(
+        storage().from_value::<StructDefault>(value),
+        ok(eq(&StructDefault {
+            rounds: 0,
+            name: String::new(),
+            kind: Kind::Quiz,
+        }))
+    );
+}
+
+#[gtest]
+fn a_structs_default_leaves_a_field_whose_type_has_none_required() {
+    let value = Value::Object(object! { rounds: 2 });
+    expect_that!(
+        storage().from_value::<StructDefault>(value),
+        err(displays_as(eq(
+            "`StructDefault.kind`: missing, and only an `Option` field or one with a \
+             `#[facet(default)]` may be"
+        )))
+    );
+}
+
+#[gtest]
+fn a_variants_field_with_a_default_gets_it() {
+    let value = Value::Object(object! { Square: object! { side: 2 } });
+    expect_that!(
+        storage().from_value::<Solid>(value),
+        ok(eq(&Solid::Square { side: 2, depth: 1 }))
+    );
+}
+
+/// An enum's `#[facet(default)]` fills none of its variants' fields, as in
+/// facet-json.
+#[derive(Facet, Clone, Debug, PartialEq, Default)]
+#[facet(default)]
+#[repr(u8)]
+enum Dot {
+    #[default]
+    Plain,
+    Sized {
+        side: u32,
+    },
+}
+
+#[gtest]
+fn an_enums_default_leaves_its_variants_fields_required() {
+    let value = Value::Object(object! { Sized: object! {} });
+    expect_that!(
+        storage().from_value::<Dot>(value),
+        err(displays_as(eq(
+            "`Dot.$Sized.side`: missing, and only an `Option` field or one with a \
+             `#[facet(default)]` may be"
+        )))
+    );
+}
+
+/// facet's own readers fill in a missing list; Ithell does not.
+#[gtest]
+fn a_missing_list_is_still_refused() {
+    let mut value = collections().into_value();
+    let Value::Object(object) = &mut value else {
+        panic!("`Collections` is written as an object");
+    };
+    object.remove("list");
+    expect_that!(
+        storage().from_value::<Collections>(value),
+        err(displays_as(eq(
+            "`Collections.list`: missing, and only an `Option` field or one with a \
+             `#[facet(default)]` may be"
         )))
     );
 }

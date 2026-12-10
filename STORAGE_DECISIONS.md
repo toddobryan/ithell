@@ -563,10 +563,11 @@ No path: these are about the declarations, not a model.
 
     Test: `a_number_too_big_for_its_field_is_refused`.
 
-18. A missing key for a field that is not an `Option` (ithell Y).
+18. A missing key for a field that is not an `Option` and has no
+    `#[facet(default)]` (ithell Y; the default added 2026-12-10).
 
     ```text
-    `{path}`: missing, and only an `Option` field may be
+    `{path}`: missing, and only an `Option` field or one with a `#[facet(default)]` may be
     ```
 
     Test: `a_missing_field_is_refused_unless_it_is_an_option`.

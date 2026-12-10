@@ -1,11 +1,32 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-10: BA (storage!/tables!/relations!) built + committed, Todd to review; apcsp move on apcsp branch `ithell`"
+description: "HANDOFF. 2026-12-10: #[facet(default)] read (has_default), with cet K; BA built + pushed, Todd to review; apcsp move on apcsp branch `ithell`"
 metadata:
   type: project
 ---
 
-## ▶ 2026-12-10 (later): BA BUILT, committed + pushed 64fd5a6: `storage!`/`tables!`/`relations!`
+## ▶ 2026-12-10 (latest): `#[facet(default)]` READ, built by Claude at Todd's ask
+
+Todd: "add #[facet(default)] support to Ithell's read walk (and have
+#[cet::serde] copy it to serde)". read.rs `has_default`: field `default`
+or `default = expr`; STRUCT-level `default` = each field's TYPE's Default
+(NOT the struct's Default, serde's meaning), field w/o Default stays
+required; ENUM-level fills no variant fields (facet-json doesn't either,
+found in cet's tests). Missing key OR stored NONE -> default; NULL is
+refused. Missing Vec/Map/Set still refused (facet-json fills them).
+Missing message now names `#[facet(default)]`. 9 tests in storage.rs;
+just ci green (328). cet side = REF_AND_REPR_DECISIONS K. Runtime code:
+Todd to review read.rs `has_default`.
+REVISIT AT HOME (Todd, 2026-12-10): he wants to go over all of this
+again, and to work out with Claude how to get ALL the defaults to agree.
+Not settled. Where they still differ: (1) `{}` (no field at all):
+facet-json takes the struct's whole Default, serde + Ithell go per field;
+(2) a missing Vec/Map/Set: facet-json fills it empty, serde + Ithell
+refuse; (3) an enum's `#[facet(default)]`: fills nothing anywhere (agrees,
+but may surprise); (4) serde's own container `default` (the struct's
+Default) is the meaning `#[cet::serde]` avoids by writing one per field.
+
+## 2026-12-10 (later): BA BUILT, committed + pushed 64fd5a6: `storage!`/`tables!`/`relations!`
 
 Todd, moving his first models: a column of `table! {}` calls is tedious.
 Decided (ITHELL_DECISIONS BA): `tables!` -> `storage!` (unchanged);

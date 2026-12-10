@@ -7,7 +7,7 @@
 //! one would mean trying a variant and backing out.
 
 use cet::Email;
-use facet::{Def, Field, Shape, Variant};
+use facet::{Characteristic, Def, Field, Shape, Type, UserType, Variant};
 use surrealdb_types::{Object, RecordIdKey, ToSql, Value};
 
 use super::Storage;
@@ -164,9 +164,11 @@ impl Storage {
         }
     }
 
-    /// The fields of a struct or a variant, from `object`. A missing
-    /// `Option` is `None`; any other missing field is refused, and so is a
-    /// key no field has, unless `open` (ithell Y).
+    /// The fields of a struct or a variant, from `object`. A missing field
+    /// with a default (see [`has_default`]) gets it, a missing `Option` is
+    /// `None`, and any other missing field is refused; so is a key no field
+    /// has, unless `open` (ithell Y). A field stored as NONE is missing:
+    /// that is how SurrealDB holds one the row never had.
     fn read_fields(
         &self,
         holder: &'static Shape,
@@ -178,6 +180,10 @@ impl Storage {
     ) -> Result<Out, Problem> {
         for (index, field) in fields.iter().enumerate() {
             let value = match object.remove(field.effective_name()) {
+                None | Some(Value::None) if has_default(holder, field) => {
+                    out = out.set_nth_field_to_default(index).or_bug(path)?;
+                    continue;
+                }
                 Some(value) => value,
                 None if matches!(field.shape().def, Def::Option(_)) => Value::None,
                 None => {
@@ -379,6 +385,28 @@ impl Storage {
         let object = object(payload, path)?;
         self.read_fields(shape, variant.data.fields, object, out, path, false)
     }
+}
+
+/// Whether a missing `field` of `holder` (a struct, or the enum whose
+/// variant holds it) is filled in rather than refused, by facet-json's
+/// rule, so the two agree (and serde, through `#[cet::serde]`):
+///
+/// 1. `#[facet(default)]` on the field: its type's `Default`.
+/// 2. `#[facet(default = expr)]` on the field: `expr`.
+/// 3. `#[facet(default)]` on `holder`: the FIELD's type's `Default`, if it
+///    has one, NOT the field's value in `holder`'s `Default` (which is what
+///    serde's container `default` gives). A field whose type has no
+///    `Default` is still required. On an enum, `#[facet(default)]` fills
+///    no variant's fields: facet-json's does not either.
+///
+/// facet also fills in a missing list, map, set or `()` with no attribute
+/// at all; Ithell does not, so a field a row lacks by mistake is refused
+/// rather than read as empty (decision Y).
+fn has_default(holder: &Shape, field: &Field) -> bool {
+    field.default.is_some()
+        || (holder.has_default_attr()
+            && matches!(holder.ty, Type::User(UserType::Struct(_)))
+            && field.shape().is(Characteristic::Default))
 }
 
 /// Take the tag's key out of `object`: the stored name of the variant.
