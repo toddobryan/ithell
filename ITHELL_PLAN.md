@@ -182,8 +182,9 @@ the order.
   brings in the `surrealdb` SDK (with its in-memory engine for tests),
   which is much heavier than `surrealdb-types`, so it may belong behind a
   feature.
-  2026-12-10 (apcsp's box 7): `get`, `get_many`, `QueryError` and
-  `Executor` decided in detail as BB; `surrealdb` is a plain dependency
+  **Split into its own boxes in `QUERY_PLAN.md` (2026-12-10), the live
+  checklist.** 2026-12-10 (apcsp's box 7): `get`, `get_many`, `QueryError` and
+  `Connection` decided in detail as BB; `surrealdb` is a plain dependency
   (AY, no feature after all); `tests/query.rs` written by Claude (17
   tests), waiting for Todd's runtime: until then it does not compile,
   and `just ci` is red.

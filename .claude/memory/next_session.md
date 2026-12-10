@@ -9,20 +9,27 @@ metadata:
 
 Pushed cet/ithell/apcsp defaults + box 6. Todd decided E1-E6 (recorded as
 ithell ITHELL_DECISIONS BB): get/get_many need only `T: Facet<'static>`;
-trait = `ithell::Executor` (Todd preferred `Connection` only if devs never
-see the SDK's; they would, it's the engine `C`); get_many = DB semantics
+trait = `ithell::Connection` (Todd: a dev USING Ithell never names the
+SDK's `Connection`, the engine `C`; ugliness inside Ithell is fine for a
+cleaner API; `Executor` was proposed first); get_many = DB semantics
 (order kept, missing skipped, duplicates repeated, probed on 4.0.2);
 QueryError pub enum Database/Write/Read(/Refused box 8), Display = inner,
 From each, Send+Sync. ithell: surrealdb now a plain dep (workspace entry
 without kv-mem; dev-dep adds kv-mem); cargo warns "unused dependency"
 until the runtime uses it. `ithell/tests/query.rs`: 17 tests, compile
-errors are ONLY the missing `Executor`/`QueryError` imports (then rustc
+errors are ONLY the missing `Connection`/`QueryError` imports (then rustc
 will type-check the rest). Walk messages pinned there were verified
 against the existing walk with a throwaway test (deleted). Big-stack
 thread pattern: googletest's expect_that! only counts on the test thread,
 so the DB work returns values and the test asserts after. Committed in
 ithell, NOT pushed (red main until Todd's code). NEXT: Todd writes
-get/get_many/QueryError/Executor; then the apcsp stores on top.
+get/get_many/QueryError/Connection; then the apcsp stores on top.
+QUERY_PLAN.md (2026-12-10) splits box 9 into 15 boxes in 3 parts (read
+by id / write + Refused / update, delete, query), each ending at a
+checkpoint where apcsp's stores move; Claude tests first, Todd runtime;
+probes before proposals for Refused (box 6), update/delete (11), query
+(13). Box 1 done; NEXT Todd: boxes 2-5 (QueryError, Connection, get,
+get_many). Todd: push NOTHING until the plan is done.
 
 
 ## ▶ 2026-12-10 (latest): `#[facet(default)]` READ, built by Claude at Todd's ask

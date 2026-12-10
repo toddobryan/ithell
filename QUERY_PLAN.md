@@ -1,0 +1,178 @@
+# QUERY_PLAN: Ithell's queries
+
+**Status: 2026-12-10. Box 1 done (the tests for `get` and `get_many`); box
+2, Todd's runtime for them, is next.** This is `ITHELL_PLAN.md` box 9,
+split into boxes of its own, as boxes 5, 7 and 8 were. Its decisions are
+`ITHELL_DECISIONS.md` I (how much query API), H (no `…ForCreate`; fields
+the database sets are not sent), AX to AZ (the calls, the SDK, the one
+error type) and BB (`get` and `get_many` in detail), cited here by letter.
+New decisions go there too, from BC on.
+
+apcsp is the first user, on its branch `ithell`. Its
+`ITHELL_MIGRATION_PLAN.md` boxes 7 to 9 are this plan's three parts seen
+from apcsp's side, and each part ends with a checkpoint where apcsp's
+stores can move onto the new calls. Which of apcsp's queries use which
+call, and which stay raw SurrealQL for now, is apcsp's
+`ITHELL_MIGRATION_DECISIONS.md` (A, with its rider: raw is where a query
+starts, not where it must stay).
+
+## How it runs
+
+- **Tests first, by Claude, with nothing behind them,** so they say what a
+  dev should see rather than what was easy to build. They are written
+  against the API as decided, never against a throwaway version of it,
+  so a test file does not compile until its runtime exists, and `just ci`
+  is red in between, on purpose.
+- **The runtime is Todd's,** unless he hands a box off.
+- **Every query runs against SurrealDB itself,** in memory (`kv-mem`), on a
+  thread with a 64 MiB stack. The test asserts on its own thread, since
+  googletest counts an `expect_that!` only there (`tests/query.rs`,
+  `on_big_stack`). Rows are made with raw SurrealQL unless the call under
+  test is the one that makes them.
+- **What SurrealDB does is probed before it is decided,** in a scratch
+  `surreal start memory`, and then pinned by a test, so an upgrade that
+  changes it fails here.
+- **Nothing is pushed until the plan is done** (Todd, 2026-12-10).
+
+## Part 1: reading by id (apcsp's box 7)
+
+- [x] **1.** (Claude) **The tests for `get`, `get_many`, `QueryError`
+  and `Connection`** (BB): `tests/query.rs`, 17 tests. The messages they
+  pin from the walk were checked against the existing walk. The only
+  compile errors are the missing `ithell::Connection` and
+  `ithell::QueryError`; once those exist, rustc checks the rest of the
+  file.
+
+- [ ] **2.** (Todd) **`QueryError`,** a public enum: `Database(surrealdb::Error)`,
+  `Write(WriteError)`, `Read(ReadError)` (BB 4). `Display` writes the
+  inner error's message unchanged; `std::error::Error`; `Send + Sync +
+  'static`; a `From` for each of the three, so `?` converts. Tests:
+  `the_question_mark_converts_each_error`, `a_query_error_is_a_std_error`.
+  Trap: since its message IS the inner one, `source()` should give the
+  inner error's own `source()`, not the inner error, or `anyhow`'s chain
+  prints the message twice (thiserror's `#[error(transparent)]` does
+  this).
+
+- [ ] **3.** (Todd) **The `Connection` trait** (BB 2), implemented for
+  `Surreal<C>` and the SDK's `Transaction<C>`, for any `C:
+  surrealdb::Connection`. Both have `query(&self, …) -> Query<'_, C>` in
+  SDK 4.0.2 (`method/mod.rs:698`, `method/transaction.rs:127`), and every
+  call is SurrealQL with bound values, so one method that hands back the
+  SDK's `Query` is all Ithell needs (AX). Returning `Query`, which the
+  caller `.await`s, keeps `async fn` out of a public trait. To weigh:
+  sealing it, so that only those two types can implement it and Ithell
+  may change the method later without breaking anyone.
+
+- [ ] **4.** (Todd) **`Storage::get`** (BB 1): the id through
+  `to_value` (a keyless `Ref` and a type with no table are the walk's
+  `Write` errors), bound into `SELECT * FROM ONLY $id`; the statement's
+  `Value` taken; `None` (a missing record: probed, the statement succeeds
+  with `NONE`) is `Ok(None)`, anything else is read with `from_value`.
+  An error from the query, or from taking its statement, is `Database`.
+  Tests: the eight `get_…`.
+
+- [ ] **5.** (Todd) **`Storage::get_many`** (BB 3): the ids through
+  `to_value` as one array, bound into `SELECT * FROM $ids`; each row read
+  as its own `T`, so a bad row's message is `` `Course.name`: … ``, not
+  `` `Vec<Course>[1].name`: … `` (the test
+  `get_many_of_a_row_the_walk_cannot_read_is_a_read_error`). No ids may
+  skip the round trip. Tests: the seven `get_many_…`.
+
+**Checkpoint:** `just ci` green; commit. apcsp's `GeneralStore::by_id`
+and `by_ids` move onto `get` and `get_many`, and `role_by_id` and
+`roles_by_ids` onto five arms of `get`, one per role table (apcsp's C).
+Their tests are apcsp's existing fixtures tests, which compile again in
+apcsp's box 12.
+
+## Part 2: writing (apcsp's box 8)
+
+- [ ] **6.** (Claude) **Probe what SurrealDB says when it refuses a
+  write,** then propose `QueryError::Refused` (AZ). Each case on 4.0.2,
+  the exact message, and whether it is a query error or a statement
+  error: an `ASSERT` that fails (including `string::is_email`, the email
+  decision in "What building box 6 found" 9); a `UNIQUE` index, on one
+  column and on several (`unique_together`); a value of the wrong type;
+  an `ENFORCED` edge to a missing record; `ON DELETE REJECT` (for box
+  13); changing a `READONLY` field (for box 12). To propose (BC and on):
+  the shape of `Refused` (the table; a field or an index, and for an
+  index its fields, mapped back from Ithell's `uq_<table>_<columns>`
+  names through the `Storage`; the rule); which refusals are `Refused`
+  and which stay `Database`; and what happens when a message does not
+  match, since matching SurrealDB's text is the fragile part.
+
+- [ ] **7.** (Claude, after Todd decides 6) **The tests for `create`,
+  `relate` and `Refused`.** `create` (AX, H): a new model's keyless id is
+  left out and the database makes the key; a key given is kept; the
+  `computed` fields are not sent, and the model given back has the values
+  the database set (apcsp's `created_at`); a type with no table is
+  `Write`; inside a transaction, as apcsp's `create_user` needs, with
+  its three creates undone together when the transaction is cancelled.
+  `relate`: `INSERT RELATION INTO $table $value` (box 8's probe 6:
+  `CREATE` is refused on an edge); the ends come from the fields renamed
+  `in` and `out`; an `ENFORCED` edge to a missing record is refused. And
+  one `Refused` test per case box 6 settles, through `create`.
+  To decide first: whether `create` and `relate` also need only `T:
+  Facet<'static>`, as BB 1 decided for `get` (a type with no table is
+  then the walk's `Write` error), or AN's `HasTable<S>`, which callers
+  would have to name.
+
+- [ ] **8.** (Todd) **Leaving the `computed` fields out.** `to_value`
+  already leaves out a new model's keyless id (B), but it still writes
+  `computed` fields; `create` and `update` must not send them, which is
+  H's trap 1. How the walk is told (a second entry point, a flag, H's
+  sketch of `m.without_computed()`) is Todd's.
+
+- [ ] **9.** (Todd) **`QueryError::Refused`,** from box 6's decision.
+
+- [ ] **10.** (Todd) **`Storage::create` and `Storage::relate`.**
+
+**Checkpoint:** `just ci` green; commit. apcsp's `create_user` (its
+three writes in one transaction, and "already exists" finally firing,
+since its old code matched index names that never existed),
+`create_question`, `create_question_version` and `create_assignment`
+move onto `create`, and the fixtures' resolver onto `create` and
+`relate` (apcsp's box 12).
+
+## Part 3: changing, deleting, and any SurrealQL (apcsp's box 9)
+
+- [ ] **11.** (Claude) **Probe and propose `update` and `delete`.**
+  `update` is `UPDATE ONLY $id CONTENT $value` without the `computed`
+  fields (AX); to probe: what `CONTENT` does to a `READONLY` field it
+  leaves out (apcsp's `created_at` must survive an update), and what
+  `UPDATE ONLY` does to a record that does not exist (`Ok(None)`, an
+  error, or, if it creates one, a `WHERE` or a check first). `delete` is
+  `DELETE $id`: to decide what deleting a missing record gives, and what
+  `ON DELETE REJECT` gives (box 6's answer). apcsp's
+  `update_assignment` is read, change two fields, write back
+  (apcsp's B); `delete` has no caller in apcsp's stores, only tests.
+
+- [ ] **12.** (Claude, then Todd) **`update` and `delete`:** tests, then
+  the runtime.
+
+- [ ] **13.** (Claude) **Propose `query`,** any SurrealQL through Ithell
+  (I, AX): `storage.query(&db, "…").bind("name", &value)`, each value
+  bound through the walk, and each statement's result read as any `T:
+  Facet`. To decide: where a bind that the walk refuses surfaces (at
+  `bind`, or kept until the `.await`, as the SDK does); how a statement's
+  result is taken (by index, as the SDK's `take`, and whether `T` may be
+  `Vec<X>` or `Option<X>` directly, since facet reads those as it reads
+  anything); how a statement that failed is reported, and whether
+  `Refused` applies to it. apcsp's raw stores are the cases to check the
+  proposal against (its box 10: the find-by-field calls, the schedule and
+  roster walks, the recursive source and question walks, `set_password`,
+  `DbClock::now`), and while porting them, shapes that repeat are raised
+  as possible calls of their own (apcsp's A rider; decision H there, on
+  projections, is weighed then).
+
+- [ ] **14.** (Claude, then Todd) **`query`:** tests, then the runtime.
+
+**Checkpoint:** `just ci` green; commit. apcsp's boxes 9 and 10 can
+finish: `update_question`, `update_assignment`, and every raw store on
+`query`.
+
+## Done
+
+- [ ] **15.** **Docs, and done.** The README gains a section on queries,
+  with a doctest for each call; `ITHELL_PLAN.md` box 9 checked; this
+  plan's status updated; everything pushed (Todd: "I want to get this
+  done and then we can push").

@@ -1,13 +1,14 @@
 //! `Storage::get` and `Storage::get_many`, with `QueryError` and the
-//! `Executor` trait (`ITHELL_DECISIONS.md` AX to AZ, and BB for the
+//! `Connection` trait (`ITHELL_DECISIONS.md` AX to AZ, and BB for the
 //! details, numbered here as Todd decided them, E1 to E6):
 //!
 //! - E1. Both are async methods on `Storage`, given the connection, needing
 //!   only `T: Facet<'static>`: binding the `Ref` goes through the write
 //!   walk, which finds `T`'s table in the `Storage`.
-//! - E2. The connection is anything that implements `ithell::Executor`:
-//!   `Surreal<C>` and the SDK's `Transaction<C>`. (Not `Connection`: that
-//!   is the SDK's name for the engine, the `C` in `Surreal<C>`.)
+//! - E2. The connection is anything that implements `ithell::Connection`:
+//!   `Surreal<C>` and the SDK's `Transaction<C>`. The SDK's own
+//!   `Connection`, the engine (the `C` in `Surreal<C>`), is not one a dev
+//!   using Ithell needs to name; only these tests' setup does, in full.
 //! - E3. `get_many` does what `SELECT * FROM $ids` does: the ids' order,
 //!   a missing id skipped, a repeated one read twice.
 //! - E4. `QueryError` is a public enum, `Database`, `Write` and `Read` (and
@@ -23,9 +24,9 @@ use std::sync::LazyLock;
 use cet::Ref;
 use facet::Facet;
 use googletest::prelude::*;
-use ithell::{Executor, QueryError, Storage, StorageSpec, TableSpec};
+use ithell::{Connection, QueryError, Storage, StorageSpec, TableSpec};
+use surrealdb::Surreal;
 use surrealdb::engine::local::{Db, Mem};
-use surrealdb::{Connection, Surreal};
 use surrealdb_types::Value;
 
 // ----- The models, the `Storage` and the rows -------------------------------
@@ -91,9 +92,9 @@ fn refs(keys: &[&str]) -> Vec<Ref<Course>> {
     keys.iter().map(|key| Ref::new(*key)).collect()
 }
 
-/// A caller generic over the connection, as apcsp's stores are: `Executor`
-/// can be named, and taken as `&impl Executor`.
-async fn course_by_key(db: &impl Executor, key: &str) -> Result<Option<Course>, QueryError> {
+/// A caller generic over the connection, as apcsp's stores are: Ithell's
+/// `Connection` can be named, and taken as `&impl Connection`.
+async fn course_by_key(db: &impl Connection, key: &str) -> Result<Option<Course>, QueryError> {
     STORAGE.get(db, &Ref::new(key)).await
 }
 
@@ -126,7 +127,7 @@ where
 }
 
 /// Runs `sql`, panicking if SurrealDB refuses any statement of it.
-async fn run<C: Connection>(db: &Surreal<C>, sql: &str) {
+async fn run<C: surrealdb::Connection>(db: &Surreal<C>, sql: &str) {
     let mut response = db.query(sql).await.expect("it parses");
     for index in 0..response.num_statements() {
         if let Err(error) = response.take::<Value>(index) {
@@ -137,7 +138,7 @@ async fn run<C: Connection>(db: &Surreal<C>, sql: &str) {
 
 /// `db`, in namespace and database `test`, with [`STORAGE`]'s schema and
 /// [`ROWS`].
-async fn prepared<C: Connection>(db: Surreal<C>) -> Surreal<C> {
+async fn prepared<C: surrealdb::Connection>(db: Surreal<C>) -> Surreal<C> {
     db.use_ns("test").use_db("test").await.expect("a database");
     run(&db, &STORAGE.schema()).await;
     run(&db, ROWS).await;

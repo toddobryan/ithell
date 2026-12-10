@@ -1306,14 +1306,16 @@ E1 to E6 in apcsp-dioxus's session).** Pinned by `tests/query.rs`.
    through the write walk, which finds `T`'s table in the `Storage` (and
    refuses a type with none), and `HasTable<S>` would make every caller
    name `S`, which Rust cannot infer.
-   `get(&self, db: &impl Executor, id: &Ref<T>) -> Result<Option<T>, QueryError>`;
-   `get_many(&self, db: &impl Executor, ids: &[Ref<T>]) -> Result<Vec<T>, QueryError>`.
-2. **`Executor`** is AX's connection trait, implemented for `Surreal<C>`
-   and `Transaction<C>`. Not `Connection`: that is the SDK's name for the
-   engine, the `C` in `Surreal<C>`, and Ithell's impl would read `impl<C:
-   surrealdb::Connection> ithell::Connection for Surreal<C>`. (Todd
-   preferred `Connection` if a dev would never see the SDK's; Ithell's
-   own code and docs would, so `Executor`, sqlx's name for the idea.)
+   `get(&self, db: &impl Connection, id: &Ref<T>) -> Result<Option<T>, QueryError>`;
+   `get_many(&self, db: &impl Connection, ids: &[Ref<T>]) -> Result<Vec<T>, QueryError>`.
+2. **`ithell::Connection`** is AX's connection trait, implemented for
+   `Surreal<C>` and `Transaction<C>`. The SDK's own `Connection` is the
+   engine (the `C` in `Surreal<C>`), which a dev using Ithell never needs
+   to name: they take `&impl ithell::Connection` and hold a concrete
+   `Surreal<Any>`. Only Ithell's own code meets both, as in `impl<C:
+   surrealdb::Connection> Connection for Surreal<C>`. Todd: a cleaner API
+   for Ithell's users is worth that cost to Ithell's writers. (`Executor`,
+   sqlx's name, was proposed first.)
 3. **`get_many` does what `SELECT * FROM $ids` does** (probed on 4.0.2):
    the ids' order, a missing id skipped, a repeated id read twice; no ids,
    an empty `Vec`. apcsp's `by_ids` did the same through the SDK's
