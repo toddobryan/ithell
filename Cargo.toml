@@ -66,6 +66,8 @@ surrealdb-types = { version = "4.0.2" }
 # The SDK, for the queries (decision AY): none of the default network
 # protocols, which are the app's to choose. The tests add `kv-mem`.
 surrealdb = { version = "4.0.2", default-features = false }
+# `QueryError`'s impls. Already in the build through surrealdb-types.
+thiserror = { version = "2.0.21" }
 # To run those tests: the SDK is async. apcsp's version and features.
 tokio = { version = "1.52.3", features = ["macros", "rt"] }
 trybuild = { version = "1.0.116" }

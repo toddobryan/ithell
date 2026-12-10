@@ -1,7 +1,8 @@
 # QUERY_PLAN: Ithell's queries
 
-**Status: 2026-12-10. Box 1 done (the tests for `get` and `get_many`); box
-2, Todd's runtime for them, is next.** This is `ITHELL_PLAN.md` box 9,
+**Status: 2026-12-10. Part 1 done (boxes 1 to 5: `get`, `get_many`,
+`QueryError`, `Connection`; `just ci` green, 345 tests); its checkpoint,
+apcsp's stores on them, is next, then part 2.** This is `ITHELL_PLAN.md` box 9,
 split into boxes of its own, as boxes 5, 7 and 8 were. Its decisions are
 `ITHELL_DECISIONS.md` I (how much query API), H (no `…ForCreate`; fields
 the database sets are not sent), AX to AZ (the calls, the SDK, the one
@@ -43,7 +44,7 @@ starts, not where it must stay).
   `ithell::QueryError`; once those exist, rustc checks the rest of the
   file.
 
-- [ ] **2.** (Todd) **`QueryError`,** a public enum: `Database(surrealdb::Error)`,
+- [x] **2.** (Todd; doc comments by Claude) **`QueryError`,** a public enum: `Database(surrealdb::Error)`,
   `Write(WriteError)`, `Read(ReadError)` (BB 4). `Display` writes the
   inner error's message unchanged; `std::error::Error`; `Send + Sync +
   'static`; a `From` for each of the three, so `?` converts. Tests:
@@ -53,17 +54,20 @@ starts, not where it must stay).
   prints the message twice (thiserror's `#[error(transparent)]` does
   this).
 
-- [ ] **3.** (Todd) **The `Connection` trait** (BB 2), implemented for
+- [x] **3.** (Claude, at Todd's ask) **The `Connection` trait** (BB 2), implemented for
   `Surreal<C>` and the SDK's `Transaction<C>`, for any `C:
   surrealdb::Connection`. Both have `query(&self, …) -> Query<'_, C>` in
   SDK 4.0.2 (`method/mod.rs:698`, `method/transaction.rs:127`), and every
   call is SurrealQL with bound values, so one method that hands back the
   SDK's `Query` is all Ithell needs (AX). Returning `Query`, which the
-  caller `.await`s, keeps `async fn` out of a public trait. To weigh:
-  sealing it, so that only those two types can implement it and Ithell
-  may change the method later without breaking anyone.
+  caller `.await`s, keeps `async fn` out of a public trait. **The API is
+  `ITHELL_DECISIONS.md` BC (decided):** sealed, as cet's `Kind` is, with
+  the method and the engine type on the sealed half, and a `Token` only
+  Ithell can make, so a dev cannot call the SDK's `query` through it.
+  Written by Claude at Todd's ask (2026-12-10); `get` and `get_many`
+  call `db.query(Token(()), …)`, with no import needed for the method.
 
-- [ ] **4.** (Todd) **`Storage::get`** (BB 1): the id through
+- [x] **4.** (Todd) **`Storage::get`** (BB 1): the id through
   `to_value` (a keyless `Ref` and a type with no table are the walk's
   `Write` errors), bound into `SELECT * FROM ONLY $id`; the statement's
   `Value` taken; `None` (a missing record: probed, the statement succeeds
@@ -71,7 +75,7 @@ starts, not where it must stay).
   An error from the query, or from taking its statement, is `Database`.
   Tests: the eight `get_…`.
 
-- [ ] **5.** (Todd) **`Storage::get_many`** (BB 3): the ids through
+- [x] **5.** (Todd) **`Storage::get_many`** (BB 3): the ids through
   `to_value` as one array, bound into `SELECT * FROM $ids`; each row read
   as its own `T`, so a bad row's message is `` `Course.name`: … ``, not
   `` `Vec<Course>[1].name`: … `` (the test

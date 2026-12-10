@@ -13,6 +13,7 @@ mod check;
 mod kind;
 mod path;
 mod problem;
+mod query;
 mod read;
 mod schema;
 mod write;
@@ -21,6 +22,7 @@ use check::check;
 use path::Path;
 use problem::{OrBug, Problem, What};
 pub use problem::{ReadError, WriteError};
+pub use query::{Connection, QueryError};
 
 /// Every table, and every conversion for a type the walk cannot convert,
 /// being gathered into a [`Storage`].

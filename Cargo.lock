@@ -2260,6 +2260,7 @@ dependencies = [
  "ithell-macros",
  "surrealdb",
  "surrealdb-types",
+ "thiserror 2.0.21",
  "tokio",
  "trybuild",
 ]

@@ -1334,6 +1334,75 @@ E1 to E6 in apcsp-dioxus's session).** Pinned by `tests/query.rs`.
    and `kv-mem` only for the tests. The tests make their rows with raw
    SurrealQL, so they need nothing but these two calls.
 
+**BC. The `Connection` trait's API. DECIDED (Todd, 2026-12-10: 1 to 6
+"good"; then "just write this file", so Claude wrote
+`ithell/src/storage/query/connection.rs` with 2's token).** What BB 2 named, written out. Sealed, as cet's `Kind`
+is (`cet/src/kind.rs`), with the one method on the sealed half:
+
+```rust
+/// A connection a query can be sent through: a `Surreal<C>`, or a
+/// `Transaction<C>` begun on one. Take it as `&impl Connection`.
+/// Sealed: Ithell implements it for those two types only.
+pub trait Connection: sealed::Sealed {}
+
+impl<C: surrealdb::Connection> Connection for Surreal<C> {}
+impl<C: surrealdb::Connection> Connection for Transaction<C> {}
+
+mod sealed {
+    use std::borrow::Cow;
+    use surrealdb::method::Query;
+
+    pub trait Sealed {
+        /// The SDK's engine, the `C` in `Surreal<C>`.
+        type Engine: surrealdb::Connection;
+
+        /// The SDK's own `query`, which both types have with this
+        /// signature (SDK 4.0.2, `method/mod.rs:698`,
+        /// `method/transaction.rs:127`).
+        fn query<'a>(&'a self, token: Token, sql: impl Into<Cow<'a, str>>)
+        -> Query<'a, Self::Engine>;
+    }
+    // impl Sealed for Surreal<C> and Transaction<C>: each forwards to its
+    // own `query` (Todd's, box 3).
+}
+```
+
+(`Surreal` is `surrealdb::Surreal`; `Transaction` and `Query` are in
+`surrealdb::method`.)
+
+1. **Sealed.** Only `Surreal<C>` and `Transaction<C>` can send SurrealQL
+   the way Ithell needs, and sealing leaves Ithell free to change the
+   method (or add one) later without breaking anyone, the reason AX gave
+   for a small trait. The other choice, an open trait, would let an app
+   wrap a connection (logging, a pool), which nothing asks for yet.
+2. **The method is on the sealed half, and takes a token only Ithell
+   can make.** `Sealed` lives in a private module, so code outside Ithell
+   cannot name it, and the public `Connection` shows no methods. But a
+   method of a trait you cannot name is still callable through a bound
+   (`db.query(…)` on a `db: &impl Connection`; probed in a scratch crate,
+   which corrected the first draft of this point). So `query` also takes a
+   `Token`, a struct whose one field is private to `storage::query`: only
+   Ithell can write `Token(())`, and outside code can call `query` only
+   with a diverging `todo!()`, which never sends anything. A dev who wants
+   the SDK's `query` still has it on their own `Surreal<Any>`; through
+   Ithell, the way in is `Storage`'s calls (and box 13's `query`). The cost
+   is Ithell's own: `mod sealed` is `pub(super)`, so `query.rs` can name
+   `Token`, and each call passes `Token(())`.
+3. **The engine is an associated type, not a parameter.** `&impl
+   Connection` then never names `C`; `Connection<C>` would make every
+   caller write it.
+4. **`impl Into<Cow<'a, str>>`, as the SDK's own `query` takes,** so a
+   fixed string (`get`'s) and a built one (box 13's, a dev's) both go
+   through without a copy.
+5. **No `Send` or `Sync` bound.** `get`'s future borrows the connection,
+   so it is `Send` only if the connection is `Sync`; Rust works that out
+   for each concrete type (apcsp's `Surreal<Any>` is), since `get` is
+   generic. A bound would only refuse something nobody has. If a future
+   is not `Send` where an async server needs one, the compiler says so
+   at the call.
+6. **`&Surreal<C>` is not a `Connection`.** Every call takes `&impl
+   Connection`, so the reference is already there.
+
 ## The macros' names, revisited
 
 **BA. `storage!` names the set, and `tables!` and `relations!` declare

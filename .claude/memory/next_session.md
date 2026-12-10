@@ -30,6 +30,26 @@ checkpoint where apcsp's stores move; Claude tests first, Todd runtime;
 probes before proposals for Refused (box 6), update/delete (11), query
 (13). Box 1 done; NEXT Todd: boxes 2-5 (QueryError, Connection, get,
 get_many). Todd: push NOTHING until the plan is done.
+QueryError: Todd wrote it (storage/query/error.rs, thiserror added as a
+dep, transparent + from), Claude added doc comments; `#[non_exhaustive]`
+deferred (Todd). BC PROPOSED (ITHELL_DECISIONS): Connection's API =
+sealed like cet's Kind, method `query` + `type Engine` on the private
+Sealed half (dev sees no methods), impls for Surreal<C> + Transaction<C>
+(surrealdb::method::{Query, Transaction}), no Send/Sync bounds.
+BC DECIDED + query/connection.rs WRITTEN by Claude (Todd: "just write
+this file"): sealed Connection with a private `Token` arg on Sealed::query
+(probe: a sealed supertrait's method IS callable through `&impl
+Connection`, so BC 2's first draft was wrong); `mod sealed` pub(super);
+get/get_many call `db.query(Token(()), sql)` with no import. QUERY_PLAN
+boxes 2-3 checked. NEXT: Todd's box 4 (get), box 5 (get_many).
+PART 1 DONE 2026-12-10: Todd wrote get + get_many (bind each id through
+to_value, take::<Vec<Value>>, from_value each; empty ids skip the DB);
+all 17 query tests pass, ithell just ci green (345). Claude added docs
+(get/get_many # Errors; clippy's missing_errors_doc only fires on
+DOCUMENTED fns, so undocumented pub fns slip through) and fixed a broken
+intra-doc link (`just docs` uses --document-private-items). Committed
+locally, not pushed. NEXT: part 1's checkpoint (apcsp GeneralStore/role
+stores on get/get_many), then part 2 box 6 (probe refusals).
 
 
 ## ▶ 2026-12-10 (latest): `#[facet(default)]` READ, built by Claude at Todd's ask

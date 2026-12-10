@@ -34,8 +34,12 @@ heck = { workspace = true }
 surrealdb-types = { workspace = true }
 # The queries (decision AY, "probably for all time"): each is SurrealQL text
 # with bound `Value`s, sent through the SDK's `query` on a `Surreal<C>` or a
-# `Transaction<C>` (AX's `Executor`).
+# `Transaction<C>` (BB's `Connection`).
 surrealdb = { workspace = true }
+# `QueryError`: `#[error(transparent)]` forwards `Display` and `source()` to
+# the inner error, and `#[from]` writes the `From` impls `?` uses
+# (QUERY_PLAN box 2). Already in the build through surrealdb-types.
+thiserror = { workspace = true }
 # `table!` and `tables!` (ITHELL_DECISIONS AJ to AQ), re-exported.
 ithell-macros = { workspace = true }
 # Each `table!` registers its table here; `StorageSpec::with_linked_tables`
