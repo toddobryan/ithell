@@ -7,15 +7,15 @@
 //! happens to a reference when its target is deleted) is declared here,
 //! beside the model, never on it.
 //!
-//! A table is declared with [`table!`], in the storage crate, beside the
-//! model rather than on it, and an edge table with [`relation!`];
-//! [`tables!`] names the crate's set of tables and holds a conversion for
-//! each type ithell does not store itself:
+//! Tables are declared with [`tables!`], in the storage crate, beside the
+//! models rather than on them, and edge tables with [`relations!`]; each
+//! call names the set its tables are in, which [`storage!`] declares, with a
+//! conversion for each type ithell does not store itself:
 //!
 //! ```
 //! use cet::Ref;
 //! use facet::Facet;
-//! use ithell::{HasTable, StorageSpec, relation, table, tables};
+//! use ithell::{HasTable, StorageSpec, relations, storage, tables};
 //!
 //! // The models, in a crate of their own: plain, with `cet` keys only.
 //! #[derive(Facet, Debug, PartialEq)]
@@ -44,26 +44,27 @@
 //! }
 //!
 //! // The storage crate.
-//! tables! {
+//! storage! {
 //!     /// The app's tables.
 //!     #[derive(Debug)]
 //!     pub struct App;
 //! }
-//! use App as IthellTables;
 //!
-//! table! { Source }
-//! table! {
+//! tables! {
+//!     in App;
+//!     Source,
 //!     Question {
 //!         source => { on_delete: reject },
 //!         number => { index },
-//!     }
+//!     },
 //! }
-//! relation! {
+//! relations! {
+//!     in App;
 //!     DerivedFrom {
 //!         in: Question,
 //!         out: Question,
 //!         enforced,
-//!     }
+//!     },
 //! }
 //!
 //! assert_eq!(Question::table().name(), "question");
@@ -86,8 +87,8 @@
 //! SurrealDB stores ([`Storage::to_value`]) and back
 //! ([`Storage::from_value`]) by walking its facet shape, with no code
 //! generated per model, and writes the SurrealQL that defines every table
-//! ([`Storage::schema`]). [`TableSpec`], the builder `table!` and
-//! `relation!` expand to, can be called directly, at the cost of finding at
+//! ([`Storage::schema`]). [`TableSpec`], the builder `tables!` and
+//! `relations!` expand to, can be called directly, at the cost of finding at
 //! startup the mistakes the macros find at compile time.
 //!
 //! Queries come next. At the repo root, `ITHELL_DECISIONS.md` has the
@@ -102,7 +103,7 @@ mod table;
 #[path = "private.rs"]
 pub mod __private;
 
-pub use ithell_macros::{relation, table, tables};
+pub use ithell_macros::{relations, storage, tables};
 pub use linked::{HasTable, Tables};
 pub use storage::{ReadError, Storage, StorageSpec, WriteError};
 pub use table::{OnDelete, Table, TableSpec};

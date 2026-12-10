@@ -1,0 +1,5 @@
+error: `tables!` starts with the set its tables are in: `tables! { in Apcsp; … }`
+  --> tests/ui/tables_without_a_set.rs:11:19
+   |
+11 | ithell::tables! { Question }
+   |                   ^^^^^^^^

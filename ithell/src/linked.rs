@@ -1,6 +1,7 @@
-//! A storage crate's set of tables: `tables!` declares it, each `table!` and
-//! `relation!` adds one to it, and [`StorageSpec::with_linked_tables`]
-//! gathers them (decisions AM to AQ, and AT).
+//! A storage crate's set of tables: `storage!` declares it, each `tables!`
+//! and `relations!` adds tables to it, and
+//! [`StorageSpec::with_linked_tables`] gathers them (decisions AM to AQ, AT
+//! and BA).
 
 use std::any::TypeId;
 
@@ -10,20 +11,20 @@ use crate::table::TableEntry;
 use crate::{StorageSpec, Table};
 
 /// A storage crate's set of tables and conversions, declared with
-/// [`tables!`](macro@crate::tables).
+/// [`storage!`](macro@crate::storage).
 ///
-/// Each [`table!`](macro@crate::table) and
-/// [`relation!`](macro@crate::relation) adds its table to the set named
-/// `IthellTables` where it is written, and
+/// Each [`tables!`](macro@crate::tables) and
+/// [`relations!`](macro@crate::relations) adds its tables to the set its
+/// call names (`in Set;`), and
 /// [`StorageSpec::with_linked_tables`] gathers a set's tables and
 /// conversions into one `Storage`.
 pub trait Tables: 'static {
-    /// Adds the set's conversions to `spec`. Written by `tables!`.
+    /// Adds the set's conversions to `spec`. Written by `storage!`.
     #[doc(hidden)]
     fn __with_conversions(spec: StorageSpec) -> StorageSpec;
 }
 
-/// A model with a table in the set `S`, which [`table!`](macro@crate::table)
+/// A model with a table in the set `S`, which [`tables!`](macro@crate::tables)
 /// declares.
 ///
 /// The impl is written in the storage crate, so the model stays plain: the
@@ -38,8 +39,8 @@ pub trait HasTable<S: Tables>: Facet<'static> + Sized {
     fn table() -> &'static Table<Self>;
 }
 
-/// One `table!`'s entry in the registry: the set it belongs to, and its
-/// table. Written by `table!`, read by `with_linked_tables`.
+/// One table's entry in the registry: the set it belongs to, and its
+/// table. Written by `tables!`, read by `with_linked_tables`.
 #[doc(hidden)]
 #[derive(Debug)]
 pub struct Registration {
@@ -64,8 +65,8 @@ fn entry<S: Tables, M: HasTable<S>>() -> TableEntry {
 inventory::collect!(Registration);
 
 impl StorageSpec {
-    /// Every table `table!` declared in the set `S` and linked into this
-    /// binary, and every conversion `tables!` gives `S`.
+    /// Every table `tables!` and `relations!` declared in the set `S` and
+    /// linked into this binary, and every conversion `storage!` gives `S`.
     ///
     /// The tables are added in the order of their names, whatever order the
     /// linker gave, so the first problem [`build`](Self::build) reports is

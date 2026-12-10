@@ -1,5 +1,5 @@
 error: `Language` is converted twice
-  --> tests/ui/tables_type_twice.rs:18:5
+  --> tests/ui/storage_type_twice.rs:18:5
    |
 18 |     Language => String { write: code, read: language },
    |     ^^^^^^^^

@@ -12,7 +12,7 @@ fn language(code: String) -> Result<Language, String> {
     Ok(Language(code))
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
     Language => String { writ: code, read: language },
 }

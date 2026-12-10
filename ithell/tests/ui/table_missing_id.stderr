@@ -1,7 +1,7 @@
 error[E0609]: no field `id` on type `&Question`
-  --> tests/ui/table_missing_id.rs:14:18
+  --> tests/ui/table_missing_id.rs:13:29
    |
-14 | ithell::table! { Question }
-   |                  ^^^^^^^^ unknown field
+13 | ithell::tables! { in Tests; Question }
+   |                             ^^^^^^^^ unknown field
    |
    = note: available field is: `number`

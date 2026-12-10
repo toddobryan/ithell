@@ -8,12 +8,12 @@ struct Question {
     number: Option<u32>,
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::table! {
+ithell::tables! {
+    in Tests;
     Question {
         number => { on_delete: reject },
     }

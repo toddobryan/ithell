@@ -1,11 +1,28 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-09: AX-AZ DECIDED; apcsp move STARTED on apcsp branch `ithell` (ITHELL_MIGRATION_PLAN.md); Todd migrating first models by hand"
+description: "HANDOFF. 2026-12-10: BA (storage!/tables!/relations!) built + committed, Todd to review; apcsp move on apcsp branch `ithell`"
 metadata:
   type: project
 ---
 
-## ▶ 2026-12-10: the move's live handoff is in APCSP's memory
+## ▶ 2026-12-10 (later): BA BUILT, committed b9ae816 (not pushed): `storage!`/`tables!`/`relations!`
+
+Todd, moving his first models: a column of `table! {}` calls is tedious.
+Decided (ITHELL_DECISIONS BA): `tables!` -> `storage!` (unchanged);
+`table!`/`relation!` -> `tables!`/`relations!`, each `in Set;` then a
+comma list of the old bodies; the `use … as IthellTables` alias is GONE.
+One entry's mistake skips only that entry (+ PhantomData<Set> so the
+`use` stays used); same model twice in a call = parser error at the 2nd.
+Built by Claude (Todd's go-ahead to "make the change"), but it is
+runtime code (feedback_todd_owns_the_runtime): Todd to REVIEW
+ithell-macros/src/table.rs `parse_call`/`Call::expand`. `just ci`
+green (319 tests; 4 new goldens: tables_without_a_set, _unknown_set,
+_model_twice, _one_mistake; tables_* goldens renamed storage_*).
+PARKED for Todd: facet's `#[facet(default)]` (apcsp AssignmentSettings)
+is ignored by the read walk (read.rs read_fields refuses a missing
+non-Option field); "waiting until a model needs one" item 10, now one does.
+
+## 2026-12-10: the move's live handoff is in APCSP's memory
 
 apcsp-dioxus `.claude/memory/ithell.md`, end ("HANDOFF ... school"):
 branch `ithell` there, Todd in plan box 3. Nothing pending here until

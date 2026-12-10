@@ -1296,6 +1296,63 @@ matches `user_username_unique` and `user_email_unique`, but the indexes are
 named `uq_user_username` and `uq_user_email`, so "username already
 exists" never fires.
 
+## The macros' names, revisited
+
+**BA. `storage!` names the set, and `tables!` and `relations!` declare
+several tables each, in a set they name. DECIDED (Todd, 2026-12-10).**
+Revises AM's and AQ's names, and AJ's and AR's one table per call.
+Moving apcsp's first models, Todd found a storage module that was a
+column of `table! { … }` calls, one per model. The three macros are now:
+
+```rust
+// src/lib.rs
+ithell::storage! {
+    /// apcsp's tables.
+    pub struct Apcsp;
+    Language => String { write: Language::alpha_code, read: … },
+}
+
+// any module
+use crate::Apcsp;
+
+ithell::tables! {
+    in Apcsp;
+    AcademicYear,
+    Period,
+    User {
+        created_at => { computed: "time::now()" },
+        last_modified => { computed: "time::now()" },
+    },
+}
+
+ithell::relations! {
+    in Apcsp;
+    Teaches { in: Teacher, out: Section, enforced },
+}
+```
+
+1. **`storage!`** is AQ's `tables!` renamed, unchanged otherwise: the set
+   is what a `Storage` is built from (`with_linked_tables::<Apcsp>()`).
+   It does not write the `static`; the dev still does.
+2. **`tables!` and `relations!`** take the set, then a comma-separated
+   list (a trailing comma allowed) of what `table!` and `relation!` each
+   took: a model, with or without its `{ … }`. Nothing about one entry
+   changes. The singular `table!` and `relation!` are gone: one way to
+   write it, and `tables! { in Apcsp; AcademicYear }` is one table.
+3. **The set is named in the call, `in Apcsp;`,** replacing AM's `use
+   crate::Apcsp as IthellTables;`, the least obvious line in the old API.
+   Any path works (`in crate::Apcsp;`). `in` also starts an end in
+   `relations!`, but in a different place: before the `;`, it is the set.
+4. **Edges stay in a macro of their own** (Todd): a relation has keys a
+   table does not, and the messages stay simple.
+5. **An entry with a mistake is left out of the expansion, and the rest
+   still expand**, so one wrong table does not bring errors in every
+   module that uses the others. A model written twice in one call is the
+   parser's error, at the second; across two calls it is still rustc's
+   conflicting impls.
+6. **The trait `Tables` keeps its name**: it is what a set is, and only
+   generated code implements it.
+
 ## How the decisions were reached
 
 These were the first three boxes of this file, when it was the plan.

@@ -1,4 +1,4 @@
-//! One model declared twice for one set: rustc's conflicting impls.
+//! One model declared in two calls for one set: rustc's conflicting impls.
 use cet::Ref;
 use facet::Facet;
 
@@ -7,12 +7,11 @@ struct Question {
     id: Ref<Question>,
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::table! { Question }
-ithell::table! { Question }
+ithell::tables! { in Tests; Question }
+ithell::tables! { in Tests; Question }
 
 fn main() {}

@@ -14,13 +14,13 @@ struct Question {
     source: Ref<Source>,
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::table! { Source }
-ithell::table! {
+ithell::tables! { in Tests; Source }
+ithell::tables! {
+    in Tests;
     Question {
         source => { on_delete: rejct },
     }

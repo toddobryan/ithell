@@ -1,5 +1,5 @@
-//! `tables!`: the storage crate's set (decision AM) and its conversions
-//! (AQ).
+//! `storage!`: the storage crate's set (decision AM, named by BA) and its
+//! conversions (AQ).
 
 use proc_macro2::{Span, TokenStream};
 use quote::{ToTokens, quote};
@@ -37,7 +37,7 @@ fn parse(input: ParseStream<'_>) -> syn::Result<Set> {
         return Err(syn::Error::new(
             item.ident.span(),
             format!(
-                "`tables!` declares a unit struct: `pub struct {};`",
+                "`storage!` declares a unit struct: `pub struct {};`",
                 item.ident
             ),
         ));

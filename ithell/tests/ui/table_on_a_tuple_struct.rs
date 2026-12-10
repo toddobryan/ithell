@@ -5,11 +5,10 @@ use facet::Facet;
 #[derive(Facet)]
 struct Pair(Ref<Pair>, u32);
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::table! { Pair }
+ithell::tables! { in Tests; Pair }
 
 fn main() {}

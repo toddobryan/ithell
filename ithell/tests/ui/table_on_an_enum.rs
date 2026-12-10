@@ -8,11 +8,10 @@ enum Status {
     Closed,
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::table! { Status }
+ithell::tables! { in Tests; Status }
 
 fn main() {}

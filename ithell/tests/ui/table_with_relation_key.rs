@@ -1,4 +1,4 @@
-//! `table!` given `in`, at the key: an edge is declared with `relation!`.
+//! `tables!` given `in`, at the key: an edge is declared with `relations!`.
 use cet::Ref;
 use facet::Facet;
 
@@ -21,12 +21,12 @@ struct Teaches {
     section: Ref<Section>,
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::table! {
+ithell::tables! {
+    in Tests;
     Teaches {
         in: Teacher,
     }

@@ -1,5 +1,5 @@
 error: unknown key `writ`. Did you mean `write`?
-  --> tests/ui/tables_unknown_key.rs:17:26
+  --> tests/ui/storage_unknown_key.rs:17:26
    |
 17 |     Language => String { writ: code, read: language },
    |                          ^^^^

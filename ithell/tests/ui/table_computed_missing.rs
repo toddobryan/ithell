@@ -13,11 +13,10 @@ struct Question {
     created_at: Timestamp,
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::table! { Question }
+ithell::tables! { in Tests; Question }
 
 fn main() {}

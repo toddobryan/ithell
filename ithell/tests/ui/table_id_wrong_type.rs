@@ -8,11 +8,10 @@ struct Question {
     id: Option<Ref<Question>>,
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::table! { Question }
+ithell::tables! { in Tests; Question }
 
 fn main() {}

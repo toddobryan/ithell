@@ -35,12 +35,12 @@ struct Teaches {
     place: Place,
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::relation! {
+ithell::relations! {
+    in Tests;
     Teaches {
         in: Teacher,
         out: Section | Teacher,

@@ -11,7 +11,7 @@ use heck::ToSnakeCase;
 
 /// A table for the model `M`, being declared.
 ///
-/// The usual way to declare one is `table!`, which checks the same things at
+/// The usual way to declare one is `tables!`, which checks the same things at
 /// compile time. Called directly, each mistake panics instead, at the line
 /// that made it:
 ///

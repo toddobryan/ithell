@@ -20,8 +20,9 @@ ithell/        — the crate: TableSpec (box 4; `relation()`, box 8),
                  StorageSpec/Storage (box 5), Storage::schema (box 6),
                  HasTable/Tables and the registry (box 7); `src/private.rs` is `__private`, what generated
                  code calls.
-ithell-macros/ — the proc macros `table!` and `tables!` (box 7) and
-                 `relation!` (box 8),
+ithell-macros/ — the proc macros `storage!` and `tables!` (box 7) and
+                 `relations!` (box 8), named so by ITHELL_DECISIONS BA
+                 (they were `tables!`, `table!` and `relation!`),
                  re-exported by `ithell`. Their goldens are in
                  `ithell/tests/ui/`, since they need `ithell` to expand.
 reference/     — surreal-table and surreal-table-macros, moved from apcsp

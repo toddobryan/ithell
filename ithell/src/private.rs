@@ -1,4 +1,4 @@
-//! What the code `table!`, `relation!` and `tables!` generate calls. Not public API: a
+//! What the code `tables!`, `relations!` and `storage!` generate calls. Not public API: a
 //! storage crate reaches these only through the macros, so it need not
 //! depend on `inventory`, `facet` or `cet` for them.
 //!
@@ -22,17 +22,17 @@ pub const fn shape_of<M, F: Facet<'static>>(_: fn(&M) -> &F) -> &'static Shape {
 }
 
 /// The facet name of the field of `model` whose Rust name is `rust_name`:
-/// its `rename`, or else the name itself. `table!` names a field as Rust
+/// its `rename`, or else the name itself. `tables!` names a field as Rust
 /// does and the builder by its facet name (decision AK).
 ///
 /// # Panics
 ///
-/// If `model` has no such field, which `table!`'s borrow of the field has
+/// If `model` has no such field, which `tables!`'s borrow of the field has
 /// already made a compile error.
 pub const fn facet_name(model: &'static Shape, rust_name: &str) -> &'static str {
     match field(model, rust_name) {
         Some(field) => field.effective_name(),
-        None => panic!("`table!` named a field its model does not have"),
+        None => panic!("`tables!` named a field its model does not have"),
     }
 }
 
@@ -62,7 +62,7 @@ pub const fn is_end(model: &'static Shape, rust_name: &str) -> bool {
     }
 }
 
-/// `relation!`'s check, when the table is first built, that the end `end`
+/// `relations!`'s check, when the table is first built, that the end `end`
 /// of `model` refers to exactly the models its key names, `written` as the
 /// dev wrote them. Compared by `Shape.id`, which a `const` cannot read, so
 /// this is not a compile error (decision AS). An end that is not a `Ref` or
@@ -88,7 +88,7 @@ pub fn check_end(model: &'static Shape, end: &str, models: &[&'static Shape], wr
     if !same {
         let found: Vec<String> = targets.iter().map(|target| format!("`{target}`")).collect();
         panic!(
-            "`{model}`'s `{end}` refers to {}, but `relation!` says `{end}: {written}`",
+            "`{model}`'s `{end}` refers to {}, but `relations!` says `{end}: {written}`",
             found.join(" or ")
         );
     }
@@ -120,7 +120,7 @@ pub const fn has_storage_key(model: &'static Shape, rust_name: &str, key: &str) 
 }
 
 /// The Rust name of the first field of `model` that is `cet_storage::computed`
-/// and is not in `declared`, the fields `table!` gives a `computed` key.
+/// and is not in `declared`, the fields `tables!` gives a `computed` key.
 pub const fn computed_without_expression(
     model: &'static Shape,
     declared: &[&str],

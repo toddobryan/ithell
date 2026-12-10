@@ -1,9 +1,9 @@
-//! `relation!` (`ITHELL_PLAN.md` box 8, decisions AR to AW in
+//! `relations!` (`ITHELL_PLAN.md` box 8, decisions AR to AW in
 //! `ITHELL_DECISIONS.md`): what it declares, at run time. Its compile
 //! errors are `compile_fail.rs`'s goldens.
 //!
-//! Written ahead of the macro. A `relation!` stands for builder calls, as a
-//! `table!` does, so most tests declare an edge both ways and compare the
+//! Written ahead of the macro. A `relations!` stands for builder calls, as a
+//! `tables!` does, so most tests declare an edge both ways and compare the
 //! schemas the two give.
 
 use std::panic;
@@ -11,7 +11,7 @@ use std::panic;
 use cet::Ref;
 use facet::Facet;
 use googletest::prelude::*;
-use ithell::{HasTable, StorageSpec, TableSpec, relation, table, tables};
+use ithell::{HasTable, StorageSpec, TableSpec, relations, storage, tables};
 
 // ----- Models ----------------------------------------------------------------
 
@@ -31,7 +31,7 @@ struct Student {
 }
 
 /// Ends renamed `in` and `out`, as apcsp's are, so each is named in
-/// `relation!` by its Rust name.
+/// `relations!` by its Rust name.
 #[derive(Facet, Clone, Debug, PartialEq)]
 struct Teaches {
     id: Ref<Teaches>,
@@ -69,19 +69,16 @@ struct Assigned {
 
 // ----- The declarations --------------------------------------------------------
 
-tables! {
+storage! {
     /// The tables these tests declare.
     #[derive(Debug)]
     pub struct Tests;
 }
 
-use Tests as IthellTables;
+tables! { in Tests; Teacher, Section, Student }
 
-table! { Teacher }
-table! { Section }
-table! { Student }
-
-relation! {
+relations! {
+    in Tests;
     Teaches {
         in: Teacher,
         out: Section,
@@ -89,36 +86,30 @@ relation! {
         teacher => { index, assert: "$value != NONE" },
         section => { index },
         since => { assert: "$value > 1900" },
-    }
-}
-
-relation! {
+    },
     Mentors {
         name: "mentoring",
         in: Teacher,
         out: Student,
         r#in => { index },
-    }
-}
-
-// The union written in another order than the enum's variants: compared
-// as sets.
-relation! {
+    },
+    // The union written in another order than the enum's variants: compared
+    // as sets.
     Assigned {
         in: Teacher,
         out: Student | Section,
         enforced,
-    }
+    },
 }
 
 /// Edges whose ends are not what their keys say. A field's type is behind
-/// a function pointer, which a `const` cannot call, so `relation!` can only
+/// a function pointer, which a `const` cannot call, so `relations!` can only
 /// check these when the table is built (AS). They are in a set of their
 /// own, which no test links, so each panics only when a test builds it.
 mod mismatched {
     use cet::Ref;
     use facet::Facet;
-    use ithell::{relation, table, tables};
+    use ithell::{relations, storage, tables};
 
     use super::{Section, Student, Teacher};
 
@@ -163,40 +154,31 @@ mod mismatched {
         out: Ref<Section>,
     }
 
-    tables! {
+    storage! {
         #[derive(Debug)]
         pub(crate) struct Mismatched;
     }
-    use Mismatched as IthellTables;
 
-    table! { Page<String> }
+    tables! { in Mismatched; Page<String> }
 
-    relation! {
+    relations! {
+        in Mismatched;
         WrongModel {
             in: Teacher,
             out: Section,
-        }
-    }
-
-    relation! {
+        },
         WrongUnion {
             in: Teacher,
             out: Teacher | Section,
-        }
-    }
-
-    relation! {
+        },
         WrongArguments {
             in: Page<String>,
             out: Teacher,
-        }
-    }
-
-    relation! {
+        },
         OptionalEnd {
             in: Teacher,
             out: Section,
-        }
+        },
     }
 }
 
@@ -246,7 +228,7 @@ fn each_relation_key_is_its_builder_call() {
     );
 }
 
-/// `table!`'s keys for the whole table work here too, and an end written
+/// `tables!`'s keys for the whole table work here too, and an end written
 /// `r#in` is named so.
 #[gtest]
 fn a_tables_keys_and_a_raw_end_work_too() {
@@ -308,7 +290,7 @@ fn built_panics<M: HasTable<mismatched::Mismatched>>() -> String {
 fn an_end_referring_to_another_model_panics_when_built() {
     expect_that!(
         built_panics::<mismatched::WrongModel>(),
-        eq("`WrongModel`'s `in` refers to `Student`, but `relation!` says `in: Teacher`")
+        eq("`WrongModel`'s `in` refers to `Student`, but `relations!` says `in: Teacher`")
     );
 }
 
@@ -317,7 +299,7 @@ fn a_union_naming_other_models_panics_when_built() {
     expect_that!(
         built_panics::<mismatched::WrongUnion>(),
         eq(
-            "`WrongUnion`'s `out` refers to `Section` or `Student`, but `relation!` says \
+            "`WrongUnion`'s `out` refers to `Section` or `Student`, but `relations!` says \
             `out: Teacher | Section`"
         )
     );
@@ -329,7 +311,7 @@ fn an_end_of_the_same_generic_type_with_other_arguments_panics_when_built() {
     expect_that!(
         built_panics::<mismatched::WrongArguments>(),
         eq(
-            "`WrongArguments`'s `in` refers to `Page<u8>`, but `relation!` says \
+            "`WrongArguments`'s `in` refers to `Page<u8>`, but `relations!` says \
             `in: Page<String>`"
         )
     );

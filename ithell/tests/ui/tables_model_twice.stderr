@@ -1,0 +1,5 @@
+error: `Question` is written twice; put all its keys in one `{ … }`
+  --> tests/ui/tables_model_twice.rs:18:5
+   |
+18 |     Question { schemaless },
+   |     ^^^^^^^^

@@ -1,7 +1,7 @@
 error[E0609]: no field `id` on type `&Pair`
-  --> tests/ui/table_on_a_tuple_struct.rs:13:18
+  --> tests/ui/table_on_a_tuple_struct.rs:12:29
    |
-13 | ithell::table! { Pair }
-   |                  ^^^^ unknown field
+12 | ithell::tables! { in Tests; Pair }
+   |                             ^^^^ unknown field
    |
    = note: available fields are: `0`, `1`

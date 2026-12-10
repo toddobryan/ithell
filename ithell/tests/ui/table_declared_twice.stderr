@@ -1,9 +1,9 @@
 error[E0119]: conflicting implementations of trait `HasTable<Tests>` for type `Question`
-  --> tests/ui/table_declared_twice.rs:16:1
+  --> tests/ui/table_declared_twice.rs:15:1
    |
-15 | ithell::table! { Question }
-   | ------------------------- first implementation here
-16 | ithell::table! { Question }
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^ conflicting implementation for `Question`
+14 | ithell::tables! { in Tests; Question }
+   | ------------------------------------ first implementation here
+15 | ithell::tables! { in Tests; Question }
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ conflicting implementation for `Question`
    |
-   = note: this error originates in the macro `ithell::table` (in Nightly builds, run with -Z macro-backtrace for more info)
+   = note: this error originates in the macro `ithell::tables` (in Nightly builds, run with -Z macro-backtrace for more info)

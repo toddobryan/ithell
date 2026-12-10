@@ -1,5 +1,0 @@
-error[E0425]: cannot find type `IthellTables` in this scope
-  --> tests/ui/table_without_ithell_tables.rs:11:18
-   |
-11 | ithell::table! { Question }
-   |                  ^^^^^^^^ not found in this scope

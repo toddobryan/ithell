@@ -7,12 +7,12 @@ struct Question {
     id: Ref<Question>,
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::table! {
+ithell::tables! {
+    in Tests;
     Question {
         nmae: "questions",
     }

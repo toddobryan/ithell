@@ -8,7 +8,7 @@ fn code(language: &Language) -> String {
     language.0.clone()
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
     Language => String { write: code },
 }

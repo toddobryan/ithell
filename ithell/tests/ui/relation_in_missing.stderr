@@ -1,4 +1,4 @@
-error: `relation!` needs `in: …`, the model each edge starts from
+error: `relations!` needs `in: …`, the model each edge starts from
   --> tests/ui/relation_in_missing.rs:31:5
    |
 31 |     Teaches {

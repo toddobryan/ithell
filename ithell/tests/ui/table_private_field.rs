@@ -10,12 +10,12 @@ mod models {
     }
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::table! {
+ithell::tables! {
+    in Tests;
     models::Question {
         number => { index },
     }

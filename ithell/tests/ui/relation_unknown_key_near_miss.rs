@@ -21,12 +21,12 @@ struct Teaches {
     section: Ref<Section>,
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::relation! {
+ithell::relations! {
+    in Tests;
     Teaches {
         in: Teacher,
         out: Section,

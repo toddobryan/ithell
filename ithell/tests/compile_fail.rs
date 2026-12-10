@@ -1,4 +1,4 @@
-//! Compile-fail tests for `table!`, `relation!` and `tables!` (decisions AJ
+//! Compile-fail tests for `tables!`, `relations!` and `storage!` (decisions AJ
 //! to AW): each `tests/ui/*.rs` is one misuse, and its `.stderr` pins
 //! rustc's output, span included. Every error must point at the token at fault and say what to
 //! write instead; the comment at the top of each file says which token and

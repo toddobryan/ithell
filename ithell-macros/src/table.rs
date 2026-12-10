@@ -1,15 +1,15 @@
-//! `table!` and `relation!`: parsing (decisions AJ and AR), what the parser
-//! refuses (AL 1), and the expansion into the builder, with the borrows (AL
-//! 2), the `const` checks (AL 3, AS, AW), the `HasTable` impl (AN, AT) and
-//! the registration (AO). The two macros are one parser, which takes the
-//! keys `in`, `out` and `enforced` only for `relation!`.
+//! `tables!` and `relations!`: parsing (decisions AJ, AR and BA), what the
+//! parser refuses (AL 1), and the expansion into the builder, with the
+//! borrows (AL 2), the `const` checks (AL 3, AS, AW), the `HasTable` impl
+//! (AN, AT) and the registration (AO). The two macros are one parser, which
+//! takes the keys `in`, `out` and `enforced` only for `relations!`.
 
 use proc_macro2::{Span, TokenStream, TokenTree};
 use quote::{ToTokens, quote, quote_spanned};
 use syn::ext::IdentExt;
 use syn::parse::{ParseStream, Parser};
 use syn::spanned::Spanned;
-use syn::{Ident, LitStr, Token, Type, braced, parenthesized};
+use syn::{Ident, LitStr, Path, Token, Type, braced, parenthesized};
 
 use crate::suggest::{listed, nearest};
 
@@ -39,29 +39,112 @@ impl Macro {
             Self::Relation => RELATION_KEYS,
         }
     }
+
+    /// The macro's name, as the dev writes it.
+    fn name(self) -> &'static str {
+        match self {
+            Self::Table => "tables",
+            Self::Relation => "relations",
+        }
+    }
 }
 
 pub(crate) fn expand(input: TokenStream, kind: Macro) -> TokenStream {
-    match (|input: ParseStream<'_>| parse(input, kind)).parse2(input) {
-        Ok(Parsed {
-            table,
-            errors: None,
-        }) => table.expand(),
-        // Nothing of the table, which could only add errors that follow
-        // from these; but its set is still named, so the dev's `use … as
-        // IthellTables` is not reported as unused as well.
-        Ok(Parsed {
-            table,
-            errors: Some(errors),
-        }) => {
-            let tables = quote_spanned!(table.model.span()=> IthellTables);
-            let errors = errors.to_compile_error();
-            quote! {
-                #errors
-                const _: ::core::marker::PhantomData<#tables> = ::core::marker::PhantomData;
+    match (|input: ParseStream<'_>| parse_call(input, kind)).parse2(input) {
+        Ok(call) => call.expand(),
+        Err(error) => error.to_compile_error(),
+    }
+}
+
+/// One call: the set its tables are in (BA), and each table, with the
+/// mistakes found in the call itself rather than in one table.
+struct Call {
+    set: Path,
+    entries: Vec<Parsed>,
+    errors: Errors,
+}
+
+/// `in Set;`, then the tables, comma-separated, a trailing comma allowed.
+fn parse_call(input: ParseStream<'_>, kind: Macro) -> syn::Result<Call> {
+    let name = kind.name();
+    if !input.peek(Token![in]) {
+        return Err(input.error(format!(
+            "`{name}!` starts with the set its tables are in: `{name}! {{ in Apcsp; … }}`"
+        )));
+    }
+    input.parse::<Token![in]>()?;
+    let set: Path = input.parse()?;
+    if !input.peek(Token![;]) {
+        return Err(input.error(format!(
+            "expected `;` after the set: `{name}! {{ in Apcsp; … }}`"
+        )));
+    }
+    input.parse::<Token![;]>()?;
+    let mut call = Call {
+        set,
+        entries: Vec::new(),
+        errors: Errors::default(),
+    };
+    let mut names: Vec<String> = Vec::new();
+    while !input.is_empty() {
+        let mut parsed = parse_entry(input, kind)?;
+        let model_name = type_name(&parsed.table.model);
+        if names.contains(&model_name) {
+            // Not expanded, or rustc would add its conflicting impls.
+            let error = syn::Error::new(
+                parsed.table.model.span(),
+                format!("`{model_name}` is written twice; put all its keys in one `{{ … }}`"),
+            );
+            match &mut parsed.errors {
+                Some(errors) => errors.combine(error),
+                None => parsed.errors = Some(error),
+            }
+        } else {
+            names.push(model_name);
+        }
+        call.entries.push(parsed);
+        if input.is_empty() {
+            break;
+        }
+        if !input.peek(Token![,]) {
+            return Err(input.error("expected `,` before the next table"));
+        }
+        input.parse::<Token![,]>()?;
+    }
+    if call.entries.is_empty() {
+        call.errors.add(
+            call.set.span(),
+            format!("`{name}!` declares at least one table after the set: `in Apcsp; Model`"),
+        );
+    }
+    Ok(call)
+}
+
+impl Call {
+    /// Every table with no mistake, and every mistake, so one wrong table
+    /// does not leave the others undeclared as well (BA 5).
+    fn expand(self) -> TokenStream {
+        let set = &self.set;
+        let mut out = TokenStream::new();
+        let mut errors = self.errors.0;
+        for parsed in self.entries {
+            match parsed.errors {
+                None => out.extend(parsed.table.expand(set)),
+                Some(error) => match &mut errors {
+                    Some(errors) => errors.combine(error),
+                    None => errors = Some(error),
+                },
             }
         }
-        Err(error) => error.to_compile_error(),
+        if let Some(errors) = errors {
+            // The set is still named, so the dev's `use` of it is not
+            // reported as unused when no table expanded.
+            out.extend(errors.to_compile_error());
+            out.extend(quote! {
+                const _: ::core::marker::PhantomData<#set> = ::core::marker::PhantomData;
+            });
+        }
+        out
     }
 }
 
@@ -76,7 +159,7 @@ struct Table {
     model: Type,
     name: Option<LitStr>,
     schemaless: bool,
-    /// `Some` for `relation!`.
+    /// `Some` for `relations!`.
     ends: Option<Ends>,
     fields: Vec<Field>,
 }
@@ -140,7 +223,9 @@ impl Errors {
     }
 }
 
-fn parse(input: ParseStream<'_>, kind: Macro) -> syn::Result<Parsed> {
+/// One table: the model, and its `{ … }` if it has one, up to the comma
+/// before the next.
+fn parse_entry(input: ParseStream<'_>, kind: Macro) -> syn::Result<Parsed> {
     let model: Type = input.parse()?;
     let mut table = Table {
         model,
@@ -150,7 +235,7 @@ fn parse(input: ParseStream<'_>, kind: Macro) -> syn::Result<Parsed> {
         fields: Vec::new(),
     };
     let mut errors = Errors::default();
-    if input.is_empty() {
+    if !input.peek(syn::token::Brace) {
         both_ends(&table, &mut errors);
         return Ok(Parsed {
             table,
@@ -159,9 +244,6 @@ fn parse(input: ParseStream<'_>, kind: Macro) -> syn::Result<Parsed> {
     }
     let content;
     braced!(content in input);
-    if !input.is_empty() {
-        return Err(input.error("nothing comes after the table's `{ … }`"));
-    }
     let mut table_keys_seen: Vec<String> = Vec::new();
     while !content.is_empty() {
         let ident = Ident::parse_any(&content)?;
@@ -280,7 +362,7 @@ fn parse_end(
     }
 }
 
-/// For `relation!`: an error at the model for each end not written.
+/// For `relations!`: an error at the model for each end not written.
 fn both_ends(table: &Table, errors: &mut Errors) {
     let Some(ends) = &table.ends else {
         return;
@@ -290,7 +372,7 @@ fn both_ends(table: &Table, errors: &mut Errors) {
             errors.add(
                 table.model.span(),
                 format!(
-                    "`relation!` needs `{end}: …`, the model each edge {}",
+                    "`relations!` needs `{end}: …`, the model each edge {}",
                     edge(end)
                 ),
             );
@@ -298,11 +380,11 @@ fn both_ends(table: &Table, errors: &mut Errors) {
     }
 }
 
-/// The message for a key of `relation!` written in `table!`.
+/// The message for a key of `relations!` written in `tables!`.
 fn relation_only(name: &str) -> String {
     format!(
-        "`{name}` is a key of `relation!`: an edge table is declared with \
-         `ithell::relation! {{ … }}`"
+        "`{name}` is a key of `relations!`: an edge table is declared in \
+         `ithell::relations! {{ in …; … }}`"
     )
 }
 
@@ -580,8 +662,8 @@ impl OnDelete {
 }
 
 impl Table {
-    /// The builder calls for the whole table, `relation!`'s included, with
-    /// `relation!`'s `const` checks added to `checks`; and the checks that run
+    /// The builder calls for the whole table, `relations!`'s included, with
+    /// `relations!`'s `const` checks added to `checks`; and the checks that run
     /// when the table is built, before the builder (AS).
     fn table_calls(&self, checks: &mut Vec<TokenStream>) -> (Vec<TokenStream>, Vec<TokenStream>) {
         let mut calls = Vec::new();
@@ -647,7 +729,7 @@ impl Table {
         }
     }
 
-    /// AW: for `relation!`, a key an end cannot take, refused at the key if
+    /// AW: for `relations!`, a key an end cannot take, refused at the key if
     /// the field it is on is an end.
     fn not_on_an_end(&self, key: &FieldKey, rust_name: &str) -> Option<TokenStream> {
         self.ends.as_ref()?;
@@ -712,12 +794,14 @@ impl Table {
         }
     }
 
-    fn expand(&self) -> TokenStream {
+    /// The table's checks, its `HasTable<set>` impl and its registration in
+    /// `set`.
+    fn expand(&self, set: &Path) -> TokenStream {
         let model = &self.model;
         let at_model = model.span();
         let model_name = type_name(model);
         let shape = quote!(<#model as ::ithell::__private::Facet<'static>>::SHAPE);
-        let tables = quote_spanned!(at_model=> IthellTables);
+        let tables = set;
 
         // AL 2: the model is a struct whose `id` is a `Ref` to itself.
         let id = Ident::new("id", at_model);
@@ -828,7 +912,34 @@ mod tests {
     use super::*;
 
     fn parse_table(input: ParseStream<'_>) -> syn::Result<Parsed> {
-        parse(input, Macro::Table)
+        parse_entry(input, Macro::Table)
+    }
+
+    fn parse_tables(input: ParseStream<'_>) -> syn::Result<Call> {
+        parse_call(input, Macro::Table)
+    }
+
+    /// Every mistake in a call, the call's own and each table's.
+    fn call_errors_of(input: TokenStream) -> String {
+        match parse_tables.parse2(input) {
+            Ok(call) => {
+                let mut errors = call.errors.0;
+                for error in call.entries.into_iter().filter_map(|parsed| parsed.errors) {
+                    match &mut errors {
+                        Some(errors) => errors.combine(error),
+                        None => errors = Some(error),
+                    }
+                }
+                errors.map_or_else(String::new, |errors| {
+                    errors
+                        .into_iter()
+                        .map(|error| error.to_string())
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                })
+            }
+            Err(error) => error.to_string(),
+        }
     }
 
     fn errors_of(input: TokenStream) -> String {
@@ -875,7 +986,7 @@ mod tests {
     /// not end the key.
     #[gtest]
     fn an_end_with_a_comma_inside_its_model_parses() {
-        let parsed = (|input: ParseStream<'_>| parse(input, Macro::Relation))
+        let parsed = (|input: ParseStream<'_>| parse_entry(input, Macro::Relation))
             .parse2(quote!(Edge { in: Pair<u8, String>, out: A | B, enforced }))
             .expect("it parses");
         expect_that!(parsed.errors.is_none(), eq(true));
@@ -891,5 +1002,101 @@ mod tests {
             .parse2(quote!(Edge { r#in => { index } }))
             .expect("it parses");
         expect_that!(parsed.table.fields[0].rust_name, eq("in"));
+    }
+
+    // ----- a call: the set, then several tables (BA) ---------------------
+
+    #[gtest]
+    fn several_tables_parse_with_and_without_bodies() {
+        let call = parse_tables
+            .parse2(quote! {
+                in crate::Apcsp;
+                AcademicYear,
+                User { created_at => { computed: "time::now()" } },
+                Page<u8, String>,
+            })
+            .expect("it parses");
+        expect_that!(call.set.to_token_stream().to_string(), eq("crate :: Apcsp"));
+        let models: Vec<String> = call
+            .entries
+            .iter()
+            .map(|parsed| type_name(&parsed.table.model))
+            .collect();
+        expect_that!(
+            models,
+            elements_are![eq("AcademicYear"), eq("User"), eq("Page<u8,String>")]
+        );
+        expect_that!(
+            call.entries.iter().all(|parsed| parsed.errors.is_none()),
+            eq(true)
+        );
+        expect_that!(call.errors.0.is_none(), eq(true));
+    }
+
+    #[gtest]
+    fn the_trailing_comma_is_optional() {
+        let call = parse_tables
+            .parse2(quote!(in Apcsp; AcademicYear, Term))
+            .expect("it parses");
+        expect_that!(call.entries.len(), eq(2));
+    }
+
+    #[gtest]
+    fn the_set_comes_first() {
+        expect_that!(
+            call_errors_of(quote!(AcademicYear)),
+            eq("`tables!` starts with the set its tables are in: `tables! { in Apcsp; … }`")
+        );
+    }
+
+    #[gtest]
+    fn the_set_ends_with_a_semicolon() {
+        expect_that!(
+            call_errors_of(quote!(in Apcsp AcademicYear)),
+            eq("expected `;` after the set: `tables! { in Apcsp; … }`")
+        );
+    }
+
+    #[gtest]
+    fn tables_are_separated_by_commas() {
+        expect_that!(
+            call_errors_of(quote!(in Apcsp; Room { schemaless } Term)),
+            eq("expected `,` before the next table")
+        );
+    }
+
+    #[gtest]
+    fn a_call_with_no_tables_is_refused() {
+        expect_that!(
+            call_errors_of(quote!(in Apcsp;)),
+            eq("`tables!` declares at least one table after the set: `in Apcsp; Model`")
+        );
+    }
+
+    #[gtest]
+    fn a_model_written_twice_is_refused_at_the_second() {
+        let call = parse_tables
+            .parse2(quote!(in Apcsp; Room, Term, Room { schemaless }))
+            .expect("it parses");
+        let refused: Vec<bool> = call
+            .entries
+            .iter()
+            .map(|parsed| parsed.errors.is_some())
+            .collect();
+        expect_that!(refused, eq(&[false, false, true]));
+    }
+
+    /// One table's mistake is that table's: the others still expand.
+    #[gtest]
+    fn a_mistake_stays_with_its_table() {
+        let call = parse_tables
+            .parse2(quote!(in Apcsp; Room { nmae: "x" }, Term))
+            .expect("it parses");
+        let refused: Vec<bool> = call
+            .entries
+            .iter()
+            .map(|parsed| parsed.errors.is_some())
+            .collect();
+        expect_that!(refused, eq(&[true, false]));
     }
 }

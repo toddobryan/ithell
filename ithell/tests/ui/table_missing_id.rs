@@ -6,11 +6,10 @@ struct Question {
     number: u32,
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::table! { Question }
+ithell::tables! { in Tests; Question }
 
 fn main() {}

@@ -1,7 +1,7 @@
 error[E0308]: mismatched types
-  --> tests/ui/tables_wrong_function.rs:17:33
+  --> tests/ui/storage_wrong_function.rs:17:33
    |
-15 | / ithell::tables! {
+15 | / ithell::storage! {
 16 | |     pub struct Tests;
 17 | |     Language => String { write: code, read: language },
    | |                                 ^^^^ expected fn pointer, found fn item

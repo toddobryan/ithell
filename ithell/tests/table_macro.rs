@@ -1,8 +1,8 @@
-//! `table!` and `tables!` (`ITHELL_PLAN.md` box 7, decisions AJ to AQ in
-//! `ITHELL_DECISIONS.md`): what they declare, at run time. Their compile
+//! `tables!` and `storage!` (`ITHELL_PLAN.md` box 7, decisions AJ to AQ in
+//! `ITHELL_DECISIONS.md`, and BA for their names and several tables a call): what they declare, at run time. Their compile
 //! errors are `compile_fail.rs`'s goldens.
 //!
-//! Written ahead of the macros. A `table!` stands for builder calls (AJ),
+//! Written ahead of the macros. A `tables!` stands for builder calls (AJ),
 //! so most tests here declare a table both ways and compare the schemas
 //! the two give: that is the whole of what a key means.
 
@@ -12,7 +12,7 @@ use std::panic;
 use cet::Ref;
 use facet::Facet;
 use googletest::prelude::*;
-use ithell::{HasTable, OnDelete, StorageSpec, Table, TableSpec, table, tables};
+use ithell::{HasTable, OnDelete, StorageSpec, Table, TableSpec, storage, tables};
 use surrealdb_types::Value;
 
 // ----- Models ----------------------------------------------------------------
@@ -68,7 +68,7 @@ struct Page<T> {
     body: T,
 }
 
-/// Stored as a `Point`, by a conversion `tables!` holds (AQ).
+/// Stored as a `Point`, by a conversion `storage!` holds (AQ).
 #[derive(Facet, Clone, Debug, PartialEq)]
 struct Pair(i32, i32);
 
@@ -102,18 +102,16 @@ struct Segment {
 
 // ----- The declarations --------------------------------------------------------
 
-tables! {
+storage! {
     /// The tables these tests declare.
     #[derive(Debug)]
     pub struct Tests;
     Pair => Point { write: pair_to_point, read: point_to_pair },
 }
 
-use Tests as IthellTables;
-
-table! { Plain }
-
-table! {
+tables! {
+    in Tests;
+    Plain,
     Keyed {
         name: "keyed_elsewhere",
         schemaless,
@@ -121,29 +119,23 @@ table! {
         stamp => { computed: "time::now()" },
         end => { assert: "$value >= $this.start" },
         number => { index },
-    }
-}
-
-table! {
+    },
     Linked {
         a => { on_delete: reject },
         b => { on_delete: cascade },
         c => { on_delete: ignore },
         d => { on_delete: unset },
         e => { on_delete: then("UPDATE $this SET name = 'gone'") },
-    }
-}
-
-table! {
+    },
     Edge {
         r#in => { index },
         title => { index },
-    }
+    },
 }
 
-table! { Page<String> }
-
-table! { Segment }
+// A second call for the same set, without a trailing comma: a module may
+// have as many as it likes (BA).
+tables! { in Tests; Page<String>, Segment }
 
 /// A second set in the same binary, which `Tests`' must not include (AO).
 /// Its two tables refer to a model with no table, so building it panics,
@@ -151,7 +143,7 @@ table! { Segment }
 mod broken {
     use cet::Ref;
     use facet::Facet;
-    use ithell::{table, tables};
+    use ithell::{storage, tables};
 
     #[derive(Facet, Clone, Debug, PartialEq)]
     pub(crate) struct Orphan {
@@ -170,18 +162,15 @@ mod broken {
         orphan: Ref<Orphan>,
     }
 
-    tables! {
+    storage! {
         /// Two tables that cannot be stored.
         #[derive(Debug)]
         pub(crate) struct Broken;
     }
 
-    use Broken as IthellTables;
-
     // In the reverse of their names' order, so the order they are added in
     // is not the order they were written in.
-    table! { Bbb }
-    table! { Aaa }
+    tables! { in Broken; Bbb, Aaa }
 }
 
 // ----- Helpers ---------------------------------------------------------------
@@ -261,7 +250,7 @@ fn each_on_delete_choice_is_its_builder_call() {
     );
 }
 
-/// `table!` names a field as Rust does, and the builder by its facet name.
+/// `tables!` names a field as Rust does, and the builder by its facet name.
 #[gtest]
 fn a_field_is_named_as_rust_names_it() {
     let built = TableSpec::<Edge>::new()

@@ -1,0 +1,5 @@
+error[E0425]: cannot find type `Missing` in this scope
+  --> tests/ui/tables_unknown_set.rs:17:8
+   |
+17 |     in Missing;
+   |        ^^^^^^^ not found in this scope

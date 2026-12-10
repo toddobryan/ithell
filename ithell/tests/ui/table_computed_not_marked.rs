@@ -9,12 +9,12 @@ struct Question {
     created_at: String,
 }
 
-ithell::tables! {
+ithell::storage! {
     pub struct Tests;
 }
-use Tests as IthellTables;
 
-ithell::table! {
+ithell::tables! {
+    in Tests;
     Question {
         created_at => { computed: "time::now()" },
     }
