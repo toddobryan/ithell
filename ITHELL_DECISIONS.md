@@ -1238,9 +1238,59 @@ reason: `on_delete` (the database deletes the edge with either end, probe
 endpoint is set by `RELATE`, not computed), and `flexible` (it needs
 `type`). In `relation!` these are `const` errors at the key, since the
 endpoint is known by its facet name in a `const` (AK's `facet_name`); in
-the builder, panics at `.build()`. (`computed` can only reach this check
-on a union end whose enum has a `Default`: cet-storage refuses `computed`
-on a `Ref`, which has none.)
+the builder, panics at `.build()`.
+
+## Box 9: queries
+
+Proposed by Claude, 2026-12-09; NOT decided. Todd, the same day: build
+box 9 with boxes 10 and 11, each call when one of apcsp's stores needs
+it. What apcsp needs, call by call, and what stays raw SurrealQL, is
+apcsp-dioxus's `ITHELL_MIGRATION_DECISIONS.md`, which also holds the
+decisions about apcsp's own code. These three are Ithell's, since any app
+would need them.
+
+**AX. The calls are methods on `Storage`, given the connection.
+PROPOSED.**
+
+| Call | SurrealQL Ithell writes |
+|---|---|
+| `get(&db, &Ref<T>) -> Option<T>` | `SELECT * FROM ONLY $id` |
+| `get_many(&db, &[Ref<T>]) -> Vec<T>` | `SELECT * FROM $ids` |
+| `create(&db, &T) -> T` | `CREATE ONLY $table CONTENT $value`, without the `computed` fields (H) or a keyless id |
+| `relate(&db, &E) -> E` | `INSERT RELATION INTO $table $value`, since `CREATE` is refused on an edge (box 8's probe 6) |
+| `update(&db, &T) -> T` | `UPDATE ONLY $id CONTENT $value`, without the `computed` fields |
+| `delete(&db, &Ref<T>)` | `DELETE $id` |
+| `query(&db, "…").bind("name", &value)` | the dev's own, each value bound through the walk, and each statement's result taken as any `T: Facet` |
+
+Each takes `T: HasTable<S>` where it needs a table (AN). apcsp's `Storage`
+is already one `static` (AO), so nothing new is threaded through its
+code. The connection is any type with SurrealDB's `query`: both
+`Surreal<C>` and the SDK's `Transaction<C>` have one (`query(&self, …) ->
+Query<'_, C>`, SDK 4.0.2), so a small trait implemented for the two lets
+apcsp's `create_user` keep its three creates in one transaction. Every
+call is SurrealQL text with bound `Value`s, so Ithell uses that one SDK
+method and nothing else. The other shape, a wrapper holding the
+connection and the `Storage`, would need a second wrapper for a
+transaction.
+
+**AY. `ithell` depends on the `surrealdb` SDK. PROPOSED: a plain
+dependency, without default features.** apcsp already depends on it, at
+the same version (4.0.2), and ithell's tests already build it (with
+`kv-mem`). A feature would spare a crate that wants only the schema, and
+none does yet.
+
+**AZ. One error type, and a refused write names its field. PROPOSED.**
+`QueryError`: the database's own error, the walk's `WriteError` or
+`ReadError`, or `Refused`, for a write the schema refused, with the table,
+the field or index, and the rule. SurrealDB's messages name the field
+(`for field `note``, `must conform to: …`) or the index (`Database index
+`uq_user_username` already contains …`), and an index's name is Ithell's
+own (`uq_<table>_<columns>`), so it maps back to its fields. Box 6's email
+decision depends on this: a save SurrealDB refuses comes back naming the
+field, for the form to show. It also fixes a bug in apcsp: `create_user`
+matches `user_username_unique` and `user_email_unique`, but the indexes are
+named `uq_user_username` and `uq_user_email`, so "username already
+exists" never fires.
 
 ## How the decisions were reached
 

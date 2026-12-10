@@ -645,8 +645,7 @@ struct MixedEnd {
     out: NotAllRefs,
 }
 
-/// A union end with a `Default`, the only kind `cet_storage::computed`
-/// accepts on an end (a `Ref` has no `Default`).
+/// A union end with a `Default`, which `cet_storage::computed` needs.
 #[derive(Facet, Clone, Debug, PartialEq)]
 #[repr(u8)]
 enum Placeholder {

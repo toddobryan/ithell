@@ -1,9 +1,29 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-09: box 8 relation! BUILT (uncommitted), ci green 311; AS revised (end type checked at startup); in/out kept; Todd reviews"
+description: "HANDOFF. 2026-12-09: box 8 committed 36d7efe; MIGRATION_DECISIONS.md proposed (queries inventory, A-H); waiting on Todd; no apcsp code yet"
 metadata:
   type: project
 ---
+
+## ▶ 2026-12-09 (night): box 8 COMMITTED 36d7efe; migration PROPOSED
+
+Todd: "Commit and push" (done), then: hold box 9, build it with 10 and
+11; find which queries apcsp needs, which are easy, which stay raw; "ready
+to start migrating apcsp". Surveyed apcsp 13ac59d. Todd then: "split it" (a)
+and H "everything is rebuilt from fixtures, start from scratch". SPLIT,
+UNCOMMITTED in both repos: Ithell's query API = ITHELL_DECISIONS AX-AZ
+(was A-C); apcsp's side = apcsp-dioxus/ITHELL_MIGRATION_DECISIONS.md
+(inventory + A-E, was D-H; E decided). Original draft: inventory (6 easy CRUD calls, 7
+find-by-field, ~15 raw) + PROPOSED A-H: A methods on Storage taking any
+connection with `query` (Surreal<C> and Transaction<C> both have it); B
+surrealdb plain dep; C QueryError with Refused naming field/index (fixes
+apcsp's stale `user_username_unique` match, real index `uq_user_username`);
+D find-by-field raw for now; E update_assignment = whole update,
+set_password raw; F Role stays apcsp's; G ONE BRANCH in apcsp, all models
+at once (K revised: SurrealTable: SurrealValue, cet::Ref has none, so
+gradual dies past leaves); H answered (no data survives)
+Also fixed my wrong claim "Ref has no Default" (it does) in AW + a test
+comment. NO apcsp code until Todd answers.
 
 ## ▶ 2026-12-09 (evening): box 8 `relation!` BUILT, ci green 311
 

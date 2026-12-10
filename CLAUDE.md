@@ -63,7 +63,10 @@ reference/     — surreal-table and surreal-table-macros, moved from apcsp
   is done (built 2026-12-08 by Claude, `TABLE_PLAN.md`; approved by Todd
   2026-12-09). Box 8, `relation!` (ITHELL_DECISIONS AR to AW,
   `RELATION_PLAN.md`), is built (2026-12-09, by Claude), awaiting Todd's
-  review.
+  review. Boxes 9 to 11 (queries, and apcsp's move) go together: the
+  query API is ITHELL_DECISIONS AX to AZ, apcsp's side is
+  `../apcsp-dioxus/ITHELL_MIGRATION_DECISIONS.md` (both proposed
+  2026-12-09).
 
 ## How Todd works
 
