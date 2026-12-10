@@ -1,7 +1,7 @@
 # TABLE_PLAN: building `table!` and `tables!`
 
-**Status: 2026-12-08, boxes 1 to 8 done, committed 2026-12-09; `just ci` green
-(269 tests, 5 doctests). Box 9, Todd's review, is next.** What changed
+**Status: done. Boxes 1 to 8 built 2026-12-08, committed 2026-12-09 (`just ci`
+green, 269 tests, 5 doctests); Todd approved it 2026-12-09.** What changed
 from the decisions while building is at the end. This is `ITHELL_PLAN.md`
 box 7, split into boxes of its own, as box 5 was. The decisions are
 `ITHELL_DECISIONS.md` AJ to AQ, cited here by letter. Claude builds it,
@@ -101,7 +101,8 @@ line by line against those comments before they are kept.
   `CLAUDE.md`'s layout; and how apcsp's `gen-schema` and generic helpers
   use them (AN, AO). Then `just ci`.
 
-- [ ] **9.** (Todd) **Review, and say when to commit.**
+- [x] **9.** (Todd) **Review, and say when to commit.** Committed at his word
+  before review; approved 2026-12-09, with no changes.
 
 ## What changed while building
 

@@ -8,13 +8,14 @@
 //! beside the model, never on it.
 //!
 //! A table is declared with [`table!`], in the storage crate, beside the
-//! model rather than on it; [`tables!`] names the crate's set of tables and
-//! holds a conversion for each type ithell does not store itself:
+//! model rather than on it, and an edge table with [`relation!`];
+//! [`tables!`] names the crate's set of tables and holds a conversion for
+//! each type ithell does not store itself:
 //!
 //! ```
 //! use cet::Ref;
 //! use facet::Facet;
-//! use ithell::{HasTable, StorageSpec, table, tables};
+//! use ithell::{HasTable, StorageSpec, relation, table, tables};
 //!
 //! // The models, in a crate of their own: plain, with `cet` keys only.
 //! #[derive(Facet, Debug, PartialEq)]
@@ -29,6 +30,17 @@
 //!     source: Ref<Source>,
 //!     #[facet(cet::min = 1)]
 //!     number: u32,
+//! }
+//!
+//! /// An edge: a question that came from another, with its ends renamed
+//! /// `in` and `out`, as SurrealDB names them.
+//! #[derive(Facet, Debug, PartialEq)]
+//! struct DerivedFrom {
+//!     id: Ref<DerivedFrom>,
+//!     #[facet(rename = "in")]
+//!     copy: Ref<Question>,
+//!     #[facet(rename = "out")]
+//!     original: Ref<Question>,
 //! }
 //!
 //! // The storage crate.
@@ -46,6 +58,13 @@
 //!         number => { index },
 //!     }
 //! }
+//! relation! {
+//!     DerivedFrom {
+//!         in: Question,
+//!         out: Question,
+//!         enforced,
+//!     }
+//! }
 //!
 //! assert_eq!(Question::table().name(), "question");
 //!
@@ -58,15 +77,18 @@
 //!     "DEFINE FIELD number ON TABLE question TYPE int \
 //!      ASSERT $value >= 1 AND $value <= 4294967295;"
 //! ));
+//! assert!(schema.contains(
+//!     "DEFINE TABLE derived_from SCHEMAFULL TYPE RELATION IN question OUT question ENFORCED;"
+//! ));
 //! ```
 //!
 //! The [`Storage`] that [`StorageSpec`] builds turns a model into the `Value`
 //! SurrealDB stores ([`Storage::to_value`]) and back
 //! ([`Storage::from_value`]) by walking its facet shape, with no code
 //! generated per model, and writes the SurrealQL that defines every table
-//! ([`Storage::schema`]). [`TableSpec`], the builder `table!` expands to, can
-//! be called directly, at the cost of finding at startup the mistakes
-//! `table!` finds at compile time.
+//! ([`Storage::schema`]). [`TableSpec`], the builder `table!` and
+//! `relation!` expand to, can be called directly, at the cost of finding at
+//! startup the mistakes the macros find at compile time.
 //!
 //! Queries come next. At the repo root, `ITHELL_DECISIONS.md` has the
 //! design and `ITHELL_PLAN.md` the work. It replaces apcsp-dioxus's
@@ -80,7 +102,7 @@ mod table;
 #[path = "private.rs"]
 pub mod __private;
 
-pub use ithell_macros::{table, tables};
+pub use ithell_macros::{relation, table, tables};
 pub use linked::{HasTable, Tables};
 pub use storage::{ReadError, Storage, StorageSpec, WriteError};
 pub use table::{OnDelete, Table, TableSpec};

@@ -1,4 +1,4 @@
-//! Proc macros for **ithell**: `table!` and `tables!`. A storage crate
+//! Proc macros for **ithell**: `table!`, `relation!` and `tables!`. A storage crate
 //! depends on `ithell`, which re-exports them, and not on this crate.
 //!
 //! Both are function-like and expand where they are written, in the storage
@@ -95,7 +95,67 @@ mod tables;
 /// registry that `StorageSpec::with_linked_tables` reads.
 #[proc_macro]
 pub fn table(input: TokenStream) -> TokenStream {
-    table::expand(input.into()).into()
+    table::expand(input.into(), table::Macro::Table).into()
+}
+
+/// Declares an edge table, SurrealDB's `TYPE RELATION`, in the set of tables
+/// named `IthellTables` where it is written (see [`tables!`](macro@tables)).
+///
+/// ```ignore
+/// ithell::relation! {
+///     Teaches {
+///         in: Teacher,
+///         out: Section,
+///         enforced,
+///         teacher => { index },
+///         section => { index },
+///     }
+/// }
+///
+/// ithell::relation! {
+///     IsAssignedTo {
+///         in: Assignment,
+///         out: Section | Student,
+///         enforced,
+///     }
+/// }
+/// ```
+///
+/// The grammar is [`table!`](macro@table)'s, and every key of `table!`
+/// works here too, with three more for the whole table:
+///
+/// | Key | Value | Builder call |
+/// |---|---|---|
+/// | `in` | the model each edge starts from, or several as `A \| B` | `relation()` |
+/// | `out` | the model each edge ends at, or several as `A \| B` | `relation()` |
+/// | `enforced` | none: an edge's ends must be records that exist | `enforced()` |
+///
+/// `in` and `out` are both required. The model's ends are its fields named
+/// `in` and `out`: written `r#in`, or renamed with `#[facet(rename =
+/// "in")]`, so that the field keeps the name of what it holds. An end is a
+/// `Ref` to the model its key names, or for several, an enum whose every
+/// variant holds one `Ref`, one to each model the key names, in any order.
+///
+/// An end is named in the body by its Rust name, like any field
+/// (`teacher => { index }` for a field renamed `in`). It may take `index`
+/// and `assert`, and nothing else: SurrealDB deletes an edge when either
+/// end is deleted, so `on_delete` means nothing on one; its type is the
+/// relation's `IN` or `OUT`; and `RELATE` sets it, so it is not `computed`.
+///
+/// # What is checked, and when
+///
+/// At compile time, beside everything `table!` checks: `in` or `out`
+/// missing or written twice, a model written twice in one end, a key that
+/// is not a model, a model with no field named `in` or `out`, and
+/// `on_delete`, `type` or `computed` on an end.
+///
+/// When the table is first built, at startup: that each end is a `Ref` or
+/// an enum of them, and refers to exactly the models its key names. A
+/// field's type cannot be read at compile time, since facet keeps it behind
+/// a function pointer.
+#[proc_macro]
+pub fn relation(input: TokenStream) -> TokenStream {
+    table::expand(input.into(), table::Macro::Relation).into()
 }
 
 /// Declares a storage crate's set of tables, and the conversions for the

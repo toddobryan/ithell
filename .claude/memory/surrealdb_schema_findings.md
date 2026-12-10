@@ -32,3 +32,12 @@ the full list is ITHELL_DECISIONS "What building box 6 found".
    current-thread tokio runtime (`RUST_MIN_STACK=33554432` also works for
    a one-off). apcsp hit the same on DEFINE TABLE ([[surrealdb-4-upgrade]]).
 8. **First build of `surrealdb` with `kv-mem` took ~4.5 minutes.**
+9. **Relation tables (probed 2026-12-09, for box 8).** `DEFINE TABLE e
+   TYPE RELATION IN a OUT b | c` defines `in`/`out` itself; a later
+   `DEFINE FIELD in` is refused ("already exists"), which is why
+   surreal-table writes none and SILENTLY DROPS an assert on `in`
+   (apcsp's `TopicRelatesTo`). `ALTER FIELD in ON e ASSERT …` (or
+   `DEFINE FIELD OVERWRITE`) works and is enforced. Deleting either end
+   deletes the edge, enforced or not; `ENFORCED` = the end must exist.
+   `CREATE` on a relation table is refused; `RELATE` / `INSERT RELATION`
+   work. ITHELL_DECISIONS "Box 8" lists them as probes 1-6.

@@ -1081,6 +1081,167 @@ same tokens (the parser's). The same `T` spelled two ways
 `with_conversion` call as well, is `StorageSpec`'s "written twice" panic,
 at startup. What `.build()` checks about `R` (AD) is unchanged.
 
+## Box 8: `relation!`
+
+Todd answered Claude's five questions on 2026-12-09 (AR, AS's first half
+and AT are his); the rest was proposed by Claude the same day, from
+apcsp's eight edges and a probe of SurrealDB 4.0.2, and Todd agreed to
+all of it ("h. perfect"). The work is `RELATION_PLAN.md`; Claude builds
+it (Todd: "I'm going to let you build it").
+
+What apcsp has: eight edge tables (`teaches`, `is_enrolled_in`,
+`has_role`, `is_guardian_of`, `teacher_room`, `is_assigned_to`,
+`topic_relates_to`, `question_covers_content`), every one `ENFORCED` and
+schemafull. Each names its endpoints for what they are (`teacher`,
+`section`) and renames them to `in` and `out`. Two have an endpoint that
+can be one of several tables: `has_role`'s `out` is one of five roles,
+and `is_assigned_to`'s `out` a section or a student.
+
+**What the probe found** (2026-12-09, an embedded SurrealDB 4.0.2):
+
+1. `DEFINE TABLE e TYPE RELATION IN a OUT b | c` defines the fields `in`
+   (`record<a>`) and `out` (`record<b | c>`) itself. A `DEFINE FIELD in`
+   after it is refused: "The field 'in' already exists".
+2. That is why surreal-table writes no `DEFINE FIELD` for `in` or `out`,
+   and also why `TopicRelatesTo`'s assertion on `in` (`$value.content.type
+   = 'topic'`) never reaches the database: apcsp's `create_tables.surql`
+   has no trace of it. A bug in the oracle.
+3. `ALTER FIELD in ON e ASSERT …` adds the assertion, keeps the type, and
+   is enforced on `RELATE`. (`DEFINE FIELD OVERWRITE` works too, but it
+   restates the type, which must then agree with `IN`.)
+4. Deleting either end deletes the edge, whether or not the table is
+   `ENFORCED`, and a `REFERENCE … ON DELETE` on `in` cannot be written
+   (point 1). So `on_delete` means nothing on an endpoint.
+5. `ENFORCED` refuses an edge to a record that does not exist; without it,
+   the edge is made. The endpoint's table is checked either way.
+6. `CREATE` on a relation table is refused ("which is not a relation");
+   `RELATE` and `INSERT RELATION INTO e { in, out, … }` work. That is for
+   box 9.
+
+**AR. What a relation looks like. DECIDED (Todd: a, b, c).** `relation!`
+takes `table!`'s grammar, through the same parser, with three keys of
+its own for the whole table: `in` and `out`, which name the endpoint
+models, and the bare flag `enforced`.
+
+```rust
+ithell::relation! {
+    Teaches {
+        in: Teacher,
+        out: Section,
+        enforced,
+        teacher => { index },
+        section => { index },
+    }
+}
+
+ithell::relation! {
+    IsAssignedTo {
+        in: Assignment,
+        out: Section | Student,
+        enforced,
+        due_by => { assert: "$value IS NONE OR …" },
+    }
+}
+```
+
+`in` and `out` are both required: an edge with no `IN` is one SurrealDB
+allows, but apcsp has none, and an unconstrained end is a mistake more
+often than a choice. `table!`'s keys all work here too (`name`,
+`schemaless`, and every key on a field). A field is named by its Rust
+name (AK), so an endpoint written `#[facet(rename = "in")] teacher:
+Ref<Teacher>` is `teacher => { … }`, and one written `r#in` is
+`r#in => { … }`.
+
+**AS. The endpoints are checked against the model. DECIDED (Todd: e, and
+f for how).** The model must have a field whose facet name is `in`, and
+one whose facet name is `out`, and each must hold exactly the models its
+key names: a `Ref<A>` for `in: A`, and for `out: B | C` an enum whose
+every variant holds one `Ref` (decision S's form, which box 5 already
+stores as a bare record), to `B` and `C` and no others, in any order.
+Restating the targets is what `in`/`out` keys cost; the check is what
+keeps the two from drifting. Where each half is caught:
+
+1. **Compile time** (a `const _` item, as AL 3): the model has no field
+   whose facet name is `in` (or `out`).
+2. **Startup**, when the table is built: the end is a `Ref` or an enum of
+   them (an `Option<Ref<A>>` or `Vec<Ref<A>>` is refused: an edge always
+   has both ends, exactly one each), the builder's check; and it refers to
+   exactly the models its key names, compared by `Shape.id`, which also
+   tells `Page<u8>` from `Page<String>`. The macro emits this second
+   check itself, through `__private`, before the builder runs, so the
+   builder needs no call for it.
+
+REVISED while building (2026-12-09): the end's type was to be a compile
+error too, by `decl_id`. It cannot be: a field's shape is behind a
+function pointer (facet's `ShapeRef`), which a `const` cannot call, and
+`table!`'s way around that, a borrow of the field (`shape_of(|m| &m.field)`),
+needs the field's Rust name, which the macro does not know for an end it
+is not given in the body. So every check of an end's type is at startup,
+where apcsp's test that builds its `Storage` reaches it in CI.
+
+A union is written `B | C` because that is how SurrealDB writes it (`OUT
+section | student`), and because the dev reads it as "either".
+
+The keys are `in` and `out`, not `from` and `to` (Todd, 2026-12-09:
+"keep in/out"). SurrealDB takes `FROM`/`TO` as another spelling of
+`IN`/`OUT` in `DEFINE TABLE` (probed: the same fields, `in` and `out`),
+but the fields, queries (`SELECT in FROM …`) and expressions (`IF
+is_primary THEN in …`) all say `in` and `out`, so the declaration does
+too.
+
+**AT. A relation registers like a table. DECIDED (Todd: d).** `relation!`
+emits the same `impl HasTable<IthellTables> for M` and the same
+`inventory::submit!`, so `with_linked_tables::<S>()` gathers relations
+and tables together, and box 9's queries take one bound for both.
+
+**AU. The builder: `relation()` and `enforced()` on `TableSpec`.
+DECIDED (Todd: g).** Not a type of its own: a relation is a table with three
+things more, and every `with_*` applies to it unchanged.
+
+```rust
+TableSpec::<Teaches>::new()
+    .relation()
+    .enforced()
+    .with_index("in")
+    .with_index("out")
+    .build()
+```
+
+`relation()` takes no targets: `.build()` reads them from the `in` and
+`out` fields' types, which it has to read anyway to check them, so a
+builder that took them as well would only add a second place to get them
+wrong. `.build()` panics if `relation()` was called and the model has no
+`in` or `out`, or one that is not a `Ref` or an enum of `Ref`s; if
+`enforced()` was called without `relation()`; and if an endpoint has a
+setting AW refuses, whichever order the calls came in. The macro's
+`in`/`out` keys are AS's check, not builder calls.
+
+**AV. The schema. DECIDED (Todd: h).** `TYPE RELATION`, its `IN` and `OUT` from the
+endpoint fields' types (a union's tables joined with ` | `, in variant
+order), and `ENFORCED`, after the mode, as the oracle writes it:
+
+```sql
+DEFINE TABLE teaches SCHEMAFULL TYPE RELATION IN teacher OUT section ENFORCED;
+```
+
+No `DEFINE FIELD` for `in` or `out`, since SurrealDB defines them (probe
+1). An endpoint's `assert` is written `ALTER FIELD in ON TABLE teaches
+ASSERT …;` after the table's `DEFINE FIELD`s (probe 3), which fixes the
+oracle's dropped assertion (probe 2) and is the one difference from the
+oracle that apcsp's edges show, stated in a test. Indexes on `in` and
+`out`, and a `unique_together` naming them, are written as for any field.
+
+**AW. What an endpoint may carry. DECIDED (Todd: i).** `index`, `assert`, and
+`cet-storage`'s `unique` and `unique_together`. Refused, each with its
+reason: `on_delete` (the database deletes the edge with either end, probe
+4), `type` (the type is `IN`'s or `OUT`'s, probe 1), `computed` (an
+endpoint is set by `RELATE`, not computed), and `flexible` (it needs
+`type`). In `relation!` these are `const` errors at the key, since the
+endpoint is known by its facet name in a `const` (AK's `facet_name`); in
+the builder, panics at `.build()`. (`computed` can only reach this check
+on a union end whose enum has a `Default`: cet-storage refuses `computed`
+on a `Ref`, which has none.)
+
 ## How the decisions were reached
 
 These were the first three boxes of this file, when it was the plan.

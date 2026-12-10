@@ -1,0 +1,11 @@
+error: `in` is written twice
+  --> tests/ui/relation_key_twice.rs:32:9
+   |
+32 |         in: Teacher,
+   |         ^^
+
+error: `enforced` is written twice
+  --> tests/ui/relation_key_twice.rs:35:9
+   |
+35 |         enforced,
+   |         ^^^^^^^^

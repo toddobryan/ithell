@@ -255,7 +255,145 @@ struct User {
     last_login: Option<DateTime<Utc>>,
 }
 
+/// Roles: nothing but their ids, as `Admin`.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Teacher {
+    id: Ref<Teacher>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Guardian {
+    id: Ref<Guardian>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Sysadmin {
+    id: Ref<Sysadmin>,
+}
+
+/// apcsp's `Assignment`, without its `data`, which the edges do not need.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Assignment {
+    id: Ref<Assignment>,
+    course: Ref<Course>,
+    name: String,
+}
+
+// apcsp's edges (decisions AR to AW). Each end is renamed `in` or `out`, as
+// apcsp's are today, so the field keeps the name of what it holds.
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Teaches {
+    id: Ref<Teaches>,
+    start_date: Option<DateTime<Utc>>,
+    end_date: Option<DateTime<Utc>>,
+    #[facet(rename = "in")]
+    teacher: Ref<Teacher>,
+    #[facet(rename = "out")]
+    section: Ref<Section>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct IsEnrolledIn {
+    id: Ref<IsEnrolledIn>,
+    start_date: Option<DateTime<Utc>>,
+    end_date: Option<DateTime<Utc>>,
+    #[facet(rename = "in")]
+    student: Ref<Student>,
+    #[facet(rename = "out")]
+    section: Ref<Section>,
+}
+
+/// What replaces apcsp's `RoleRef`, an `Either5` (decision S).
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[repr(u8)]
+enum Role {
+    Sysadmin(Ref<Sysadmin>),
+    Admin(Ref<Admin>),
+    Teacher(Ref<Teacher>),
+    Guardian(Ref<Guardian>),
+    Student(Ref<Student>),
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[facet(cet_storage::unique_together(user, role))]
+struct HasRole {
+    id: Ref<HasRole>,
+    #[facet(rename = "in")]
+    user: Ref<User>,
+    #[facet(rename = "out")]
+    role: Role,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[facet(cet_storage::unique_together(guardian, student))]
+struct IsGuardianOf {
+    id: Ref<IsGuardianOf>,
+    #[facet(rename = "in")]
+    guardian: Ref<Guardian>,
+    #[facet(rename = "out")]
+    student: Ref<Student>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[facet(cet_storage::unique_together(teacher, room))]
+struct TeacherRoom {
+    id: Ref<TeacherRoom>,
+    is_primary: bool,
+    #[facet(cet_storage::computed, cet_storage::unique)]
+    primary_for: Option<Ref<Teacher>>,
+    #[facet(rename = "in")]
+    teacher: Ref<Teacher>,
+    #[facet(rename = "out")]
+    room: Ref<Room>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[repr(u8)]
+enum Assignee {
+    Section(Ref<Section>),
+    Student(Ref<Student>),
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[facet(cet_storage::unique_together(assignment, assignee))]
+struct IsAssignedTo {
+    id: Ref<IsAssignedTo>,
+    available_at: Option<DateTime<Utc>>,
+    due_by: Option<DateTime<Utc>>,
+    #[facet(rename = "in")]
+    assignment: Ref<Assignment>,
+    #[facet(rename = "out")]
+    assignee: Assignee,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[facet(cet_storage::unique_together(topic, content))]
+struct TopicRelatesTo {
+    id: Ref<TopicRelatesTo>,
+    #[facet(rename = "in")]
+    topic: Ref<CourseContent>,
+    #[facet(rename = "out")]
+    content: Ref<CourseContent>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct QuestionCoversContent {
+    id: Ref<QuestionCoversContent>,
+    #[facet(rename = "in")]
+    question: Ref<Question>,
+    #[facet(rename = "out")]
+    content: Ref<CourseContent>,
+}
+
 fn apcsp() -> Storage {
+    apcsp_edges(apcsp_tables())
+        .with_conversion::<Language, String>(language_code, language_from_code)
+        .build()
+}
+
+/// apcsp's tables that are not edges.
+fn apcsp_tables() -> StorageSpec {
     StorageSpec::new()
         .with_table(TableSpec::<AcademicYear>::new().build())
         .with_table(TableSpec::<Admin>::new().build())
@@ -300,8 +438,85 @@ fn apcsp() -> Storage {
                 .with_computed("last_modified", "time::now()")
                 .build(),
         )
-        .with_conversion::<Language, String>(language_code, language_from_code)
-        .build()
+}
+
+/// `spec` with apcsp's edges, and the tables only they refer to.
+fn apcsp_edges(spec: StorageSpec) -> StorageSpec {
+    spec.with_table(TableSpec::<Teacher>::new().build())
+        .with_table(TableSpec::<Guardian>::new().build())
+        .with_table(TableSpec::<Sysadmin>::new().build())
+        .with_table(
+            TableSpec::<Assignment>::new()
+                .with_on_delete("course", OnDelete::Reject)
+                .build(),
+        )
+        .with_table(
+            TableSpec::<Teaches>::new()
+                .relation()
+                .enforced()
+                .with_index("in")
+                .with_index("out")
+                .build(),
+        )
+        .with_table(
+            TableSpec::<IsEnrolledIn>::new()
+                .relation()
+                .enforced()
+                .with_index("in")
+                .with_index("out")
+                .build(),
+        )
+        .with_table(
+            TableSpec::<HasRole>::new()
+                .relation()
+                .enforced()
+                .with_index("in")
+                .with_index("out")
+                .build(),
+        )
+        .with_table(
+            TableSpec::<IsGuardianOf>::new()
+                .relation()
+                .enforced()
+                .with_index("in")
+                .with_index("out")
+                .build(),
+        )
+        .with_table(
+            TableSpec::<TeacherRoom>::new()
+                .relation()
+                .enforced()
+                .with_computed("primary_for", "(IF is_primary THEN in ELSE NONE END)")
+                .build(),
+        )
+        .with_table(
+            TableSpec::<IsAssignedTo>::new()
+                .relation()
+                .enforced()
+                .with_assert(
+                    "due_by",
+                    "$value IS NONE OR $this.available_at IS NONE OR $value > $this.available_at",
+                )
+                .with_index("in")
+                .with_index("out")
+                .build(),
+        )
+        .with_table(
+            TableSpec::<TopicRelatesTo>::new()
+                .relation()
+                .enforced()
+                .with_assert("in", "$value.content.type = 'topic'")
+                .build(),
+        )
+        // apcsp's derive asks for indexes on both ends, inside
+        // `#[surreal(…)]`, where surreal-table never sees them; the oracle
+        // has none, so neither has this.
+        .with_table(
+            TableSpec::<QuestionCoversContent>::new()
+                .relation()
+                .enforced()
+                .build(),
+        )
 }
 
 /// One table's block of `storage`'s schema, from its `-- name` line to the
@@ -572,6 +787,165 @@ fn user() {
             "DEFINE INDEX uq_user_email ON TABLE user COLUMNS email UNIQUE;",
         ]))
     );
+}
+
+// ----- apcsp's edges, against the oracle (decisions AV and AW) -------------
+
+#[gtest]
+fn teaches() {
+    expect_that!(
+        block(&apcsp(), "teaches"),
+        eq(&lines(&[
+            "-- teaches",
+            "DEFINE TABLE teaches SCHEMAFULL TYPE RELATION IN teacher OUT section ENFORCED;",
+            "DEFINE FIELD start_date ON TABLE teaches TYPE option<datetime>;",
+            "DEFINE FIELD end_date ON TABLE teaches TYPE option<datetime>;",
+            "DEFINE INDEX idx_teaches_in ON TABLE teaches COLUMNS in;",
+            "DEFINE INDEX idx_teaches_out ON TABLE teaches COLUMNS out;",
+        ]))
+    );
+}
+
+#[gtest]
+fn is_enrolled_in() {
+    expect_that!(
+        block(&apcsp(), "is_enrolled_in"),
+        eq(&lines(&[
+            "-- is_enrolled_in",
+            "DEFINE TABLE is_enrolled_in SCHEMAFULL TYPE RELATION IN student OUT section \
+             ENFORCED;",
+            "DEFINE FIELD start_date ON TABLE is_enrolled_in TYPE option<datetime>;",
+            "DEFINE FIELD end_date ON TABLE is_enrolled_in TYPE option<datetime>;",
+            "DEFINE INDEX idx_is_enrolled_in_in ON TABLE is_enrolled_in COLUMNS in;",
+            "DEFINE INDEX idx_is_enrolled_in_out ON TABLE is_enrolled_in COLUMNS out;",
+        ]))
+    );
+}
+
+/// A union end's tables, in its variants' order.
+#[gtest]
+fn has_role() {
+    expect_that!(
+        block(&apcsp(), "has_role"),
+        eq(&lines(&[
+            "-- has_role",
+            "DEFINE TABLE has_role SCHEMAFULL TYPE RELATION IN user OUT sysadmin | admin | \
+             teacher | guardian | student ENFORCED;",
+            "DEFINE INDEX uq_has_role_in_out ON TABLE has_role COLUMNS in, out UNIQUE;",
+            "DEFINE INDEX idx_has_role_in ON TABLE has_role COLUMNS in;",
+            "DEFINE INDEX idx_has_role_out ON TABLE has_role COLUMNS out;",
+        ]))
+    );
+}
+
+#[gtest]
+fn is_guardian_of() {
+    expect_that!(
+        block(&apcsp(), "is_guardian_of"),
+        eq(&lines(&[
+            "-- is_guardian_of",
+            "DEFINE TABLE is_guardian_of SCHEMAFULL TYPE RELATION IN guardian OUT student \
+             ENFORCED;",
+            "DEFINE INDEX uq_is_guardian_of_in_out ON TABLE is_guardian_of COLUMNS in, out \
+             UNIQUE;",
+            "DEFINE INDEX idx_is_guardian_of_in ON TABLE is_guardian_of COLUMNS in;",
+            "DEFINE INDEX idx_is_guardian_of_out ON TABLE is_guardian_of COLUMNS out;",
+        ]))
+    );
+}
+
+#[gtest]
+fn teacher_room() {
+    expect_that!(
+        block(&apcsp(), "teacher_room"),
+        eq(&lines(&[
+            "-- teacher_room",
+            "DEFINE TABLE teacher_room SCHEMAFULL TYPE RELATION IN teacher OUT room ENFORCED;",
+            "DEFINE FIELD is_primary ON TABLE teacher_room TYPE bool;",
+            // The oracle has no `REFERENCE`: rule R gives every field holding
+            // only records one, a computed one too, and the database takes it
+            // (`a_computed_reference_on_an_edge_is_unique`).
+            "DEFINE FIELD primary_for ON TABLE teacher_room TYPE option<record<teacher>> VALUE \
+             (IF is_primary THEN in ELSE NONE END) REFERENCE;",
+            "DEFINE INDEX uq_teacher_room_in_out ON TABLE teacher_room COLUMNS in, out UNIQUE;",
+            "DEFINE INDEX uq_teacher_room_primary_for ON TABLE teacher_room COLUMNS primary_for \
+             UNIQUE;",
+        ]))
+    );
+}
+
+#[gtest]
+fn is_assigned_to() {
+    expect_that!(
+        block(&apcsp(), "is_assigned_to"),
+        eq(&lines(&[
+            "-- is_assigned_to",
+            "DEFINE TABLE is_assigned_to SCHEMAFULL TYPE RELATION IN assignment OUT section | \
+             student ENFORCED;",
+            "DEFINE FIELD available_at ON TABLE is_assigned_to TYPE option<datetime>;",
+            "DEFINE FIELD due_by ON TABLE is_assigned_to TYPE option<datetime> ASSERT $value IS \
+             NONE OR $this.available_at IS NONE OR $value > $this.available_at;",
+            "DEFINE INDEX uq_is_assigned_to_in_out ON TABLE is_assigned_to COLUMNS in, out \
+             UNIQUE;",
+            "DEFINE INDEX idx_is_assigned_to_in ON TABLE is_assigned_to COLUMNS in;",
+            "DEFINE INDEX idx_is_assigned_to_out ON TABLE is_assigned_to COLUMNS out;",
+        ]))
+    );
+}
+
+/// An end's `assert` is an `ALTER FIELD`, since SurrealDB defines the end
+/// itself. The oracle has no line for it: surreal-table dropped it.
+#[gtest]
+fn topic_relates_to() {
+    expect_that!(
+        block(&apcsp(), "topic_relates_to"),
+        eq(&lines(&[
+            "-- topic_relates_to",
+            "DEFINE TABLE topic_relates_to SCHEMAFULL TYPE RELATION IN course_content OUT \
+             course_content ENFORCED;",
+            "ALTER FIELD in ON TABLE topic_relates_to ASSERT $value.content.type = 'topic';",
+            "DEFINE INDEX uq_topic_relates_to_in_out ON TABLE topic_relates_to COLUMNS in, out \
+             UNIQUE;",
+        ]))
+    );
+}
+
+#[gtest]
+fn question_covers_content() {
+    expect_that!(
+        block(&apcsp(), "question_covers_content"),
+        eq(&lines(&[
+            "-- question_covers_content",
+            "DEFINE TABLE question_covers_content SCHEMAFULL TYPE RELATION IN question OUT \
+             course_content ENFORCED;",
+        ]))
+    );
+}
+
+/// Without `enforced()`, and schemaless: the clauses follow the mode.
+#[gtest]
+fn a_relation_need_not_be_enforced() {
+    let storage = StorageSpec::new()
+        .with_table(TableSpec::<Teacher>::new().build())
+        .with_table(TableSpec::<Room>::new().build())
+        .with_table(TableSpec::<Plain>::new().relation().schemaless().build())
+        .build();
+    expect_that!(
+        block(&storage, "plain"),
+        eq(&lines(&[
+            "-- plain",
+            "DEFINE TABLE plain SCHEMALESS TYPE RELATION IN teacher OUT room;",
+            "DEFINE FIELD note ON TABLE plain TYPE string ASSERT $value != \"\";",
+        ]))
+    );
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Plain {
+    id: Ref<Plain>,
+    r#in: Ref<Teacher>,
+    out: Ref<Room>,
+    note: String,
 }
 
 // ----- The whole schema (decision AB) -------------------------------------
@@ -1475,6 +1849,7 @@ fn surrealdb_accepts_every_schema_here() {
         .build();
     for storage in [
         apcsp(),
+        points_storage(),
         enums(),
         declared(),
         links_storage(),
@@ -2008,4 +2383,175 @@ fn with_assert_is_enforced() {
         stored(&storage, "window", &backwards),
         err(contains_substring("for field `closes`"))
     );
+}
+
+// ----- Edges, loaded into SurrealDB (decisions AV and AW) --------------------
+//
+// What the probe of 2026-12-09 found (ITHELL_DECISIONS "Box 8"), pinned, so a
+// SurrealDB upgrade that changes it fails here.
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Node {
+    id: Ref<Node>,
+    open: bool,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Leaf {
+    id: Ref<Leaf>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[repr(u8)]
+enum Target {
+    Node(Ref<Node>),
+    Leaf(Ref<Leaf>),
+}
+
+/// An edge from an open `Node` to a `Node` or a `Leaf`.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Points {
+    id: Ref<Points>,
+    weight: u8,
+    #[facet(rename = "in")]
+    from: Ref<Node>,
+    #[facet(rename = "out")]
+    to: Target,
+}
+
+fn points_storage() -> Storage {
+    StorageSpec::new()
+        .with_table(TableSpec::<Node>::new().build())
+        .with_table(TableSpec::<Leaf>::new().build())
+        .with_table(
+            TableSpec::<Points>::new()
+                .relation()
+                .enforced()
+                .with_assert("in", "$value.open = true")
+                .build(),
+        )
+        .build()
+}
+
+fn ends() -> Vec<Statement> {
+    vec![
+        query("CREATE node:open SET open = true"),
+        query("CREATE node:shut SET open = false"),
+        query("CREATE leaf:z"),
+    ]
+}
+
+/// What the walk writes for an edge is what `INSERT RELATION` takes, a union
+/// end included, and the walk reads back what SurrealDB gives. (`CREATE` is
+/// refused on a relation table, so box 9's queries cannot use it.)
+#[gtest]
+fn an_edge_is_stored_and_read_back() {
+    let storage = points_storage();
+    let edge = Points {
+        id: Ref::new("p1"),
+        weight: 3,
+        from: Ref::new("open"),
+        to: Target::Leaf(Ref::new("z")),
+    };
+    let value = storage.to_value(&edge).expect("the walk writes it");
+    let mut statements = ends();
+    statements.push(Statement {
+        sql: "INSERT RELATION INTO points $value".to_string(),
+        value: Some(value),
+    });
+    let created = run(&storage.schema(), statements).remove(3);
+    let read = created.map(|value| {
+        storage
+            .from_value::<Points>(only(value))
+            .map_err(|error| error.to_string())
+    });
+    expect_that!(read, ok(ok(eq(&edge))));
+}
+
+#[gtest]
+fn relate_makes_an_edge_to_either_table_of_a_union() {
+    let mut statements = ends();
+    statements.push(query("RELATE node:open->points->leaf:z SET weight = 1"));
+    statements.push(query("RELATE node:open->points->node:shut SET weight = 1"));
+    let outcomes = run(&points_storage().schema(), statements);
+    expect_that!(outcomes[3], ok(anything()));
+    expect_that!(outcomes[4], ok(anything()));
+}
+
+#[gtest]
+fn an_enforced_edge_needs_both_ends() {
+    let mut statements = ends();
+    statements.push(query(
+        "RELATE node:open->points->leaf:missing SET weight = 1",
+    ));
+    let outcomes = run(&points_storage().schema(), statements);
+    expect_that!(
+        outcomes[3],
+        err(contains_substring("'leaf:missing' does not exist"))
+    );
+}
+
+/// The end's table is checked by `TYPE RELATION`'s `OUT`, enforced or not.
+#[gtest]
+fn an_end_in_another_table_is_refused() {
+    let mut statements = ends();
+    statements.push(query("CREATE plain:x SET note = 'x'"));
+    statements.push(query("RELATE node:open->points->plain:x SET weight = 1"));
+    let outcomes = run(&points_storage().schema(), statements);
+    expect_that!(outcomes[4], err(contains_substring("for field `out`")));
+}
+
+/// The `ALTER FIELD` holds.
+#[gtest]
+fn an_ends_assert_is_enforced() {
+    let mut statements = ends();
+    statements.push(query("RELATE node:shut->points->leaf:z SET weight = 1"));
+    let outcomes = run(&points_storage().schema(), statements);
+    expect_that!(outcomes[3], err(contains_substring("$value.open = true")));
+}
+
+/// Why `on_delete` is refused on an end (AW).
+#[gtest]
+fn an_edge_goes_with_either_end() {
+    let mut statements = ends();
+    statements.push(query("RELATE node:open->points->leaf:z SET weight = 1"));
+    statements.push(query("DELETE leaf:z"));
+    statements.push(query("SELECT * FROM points"));
+    let outcomes = run(&points_storage().schema(), statements);
+    expect_that!(
+        outcomes[5],
+        ok(eq(&Value::Array(surrealdb_types::Array::new())))
+    );
+}
+
+/// `RELATION_PLAN.md` box 3's trap: `TeacherRoom.primary_for` is computed, holds
+/// only records, so rule R makes it a `REFERENCE`, and it is `unique`. The
+/// oracle had no `REFERENCE`; the database takes it, computes the value, and
+/// the index holds, with any number of `NONE`s.
+#[gtest]
+fn a_computed_reference_on_an_edge_is_unique() {
+    let outcomes = run(
+        &apcsp().schema(),
+        vec![
+            query("CREATE teacher:t"),
+            query("CREATE teacher:u"),
+            query("CREATE room:a SET name = 'a'"),
+            query("CREATE room:b SET name = 'b'"),
+            query(
+                "RELATE teacher:t->teacher_room->room:a SET is_primary = true RETURN VALUE primary_for",
+            ),
+            query("RELATE teacher:t->teacher_room->room:b SET is_primary = true"),
+            query("RELATE teacher:u->teacher_room->room:a SET is_primary = false"),
+            query("RELATE teacher:u->teacher_room->room:b SET is_primary = false"),
+        ],
+    );
+    expect_that!(
+        outcomes[4],
+        ok(eq(&Value::Array(surrealdb_types::Array::from(vec![
+            Value::RecordId(RecordId::new("teacher", "t"))
+        ]))))
+    );
+    expect_that!(outcomes[5], err(contains_substring("already contains")));
+    expect_that!(outcomes[6], ok(anything()));
+    expect_that!(outcomes[7], ok(anything()));
 }

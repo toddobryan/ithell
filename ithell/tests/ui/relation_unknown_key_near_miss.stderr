@@ -1,0 +1,5 @@
+error: unknown key `enforce`. Did you mean `enforced`?
+  --> tests/ui/relation_unknown_key_near_miss.rs:33:9
+   |
+33 |         enforce,
+   |         ^^^^^^^

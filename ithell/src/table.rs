@@ -45,10 +45,15 @@ use heck::ToSnakeCase;
 /// written `r#in` is `"in"`, and a renamed field goes by its rename. Only a
 /// field of `M` itself can be named, and each setting can be given once per
 /// field.
+///
+/// An edge table is a table with [`relation`](Self::relation): its ends are
+/// the model's fields named `in` and `out`.
 #[derive(Debug)]
 pub struct TableSpec<M> {
     name: Option<String>,
     schemafull: bool,
+    relation: bool,
+    enforced: bool,
     /// One per field of `M`, in the struct's order, the id included.
     fields: Vec<FieldSpec>,
     _model: PhantomData<fn() -> M>,
@@ -96,6 +101,8 @@ impl<M: Facet<'static>> TableSpec<M> {
         Self {
             name: None,
             schemafull: true,
+            relation: false,
+            enforced: false,
             fields: specs,
             _model: PhantomData,
         }
@@ -116,6 +123,31 @@ impl<M: Facet<'static>> TableSpec<M> {
     pub fn schemaless(mut self) -> Self {
         assert!(self.schemafull, "`schemaless()` is written twice");
         self.schemafull = false;
+        self
+    }
+
+    /// Make the table an edge, SurrealDB's `TYPE RELATION`, from the record
+    /// in `M`'s field `in` to the one in its field `out`.
+    ///
+    /// Each end is a `Ref`, or an enum whose every variant holds one `Ref`
+    /// for an end that may be in one of several tables. Which tables is
+    /// read from the field's type when the table is built. An end may be
+    /// indexed and given an assertion, and nothing else: SurrealDB deletes
+    /// the edge when either end is deleted, and the end's type is the
+    /// relation's.
+    #[track_caller]
+    pub fn relation(mut self) -> Self {
+        assert!(!self.relation, "`relation()` is written twice");
+        self.relation = true;
+        self
+    }
+
+    /// Refuse an edge whose ends are not records that exist: SurrealDB's
+    /// `ENFORCED`. Needs [`relation`](Self::relation).
+    #[track_caller]
+    pub fn enforced(mut self) -> Self {
+        assert!(!self.enforced, "`enforced()` is written twice");
+        self.enforced = true;
         self
     }
 
@@ -226,10 +258,22 @@ impl<M: Facet<'static>> TableSpec<M> {
     ///
     /// If a `cet_storage::computed` field has no [`with_computed`](Self::with_computed),
     /// or a [`with_flexible`](Self::with_flexible) field's type is not declared
-    /// `object`.
+    /// `object`. For a [`relation`](Self::relation), if `M` has no field `in`
+    /// or `out`, if one is not a `Ref` or an enum of them, or if one has a
+    /// setting an end cannot have; and [`enforced`](Self::enforced) without
+    /// `relation`.
     #[track_caller]
     pub fn build(self) -> Table<M> {
         let model = M::SHAPE;
+        assert!(
+            self.relation || !self.enforced,
+            "`TableSpec<{model}>`: `enforced()` needs `relation()`, since only an edge has ends \
+             whose records must exist"
+        );
+        if self.relation {
+            self.check_end("in", "starts from", "IN");
+            self.check_end("out", "ends at", "OUT");
+        }
         for spec in &self.fields {
             let name = spec.field.effective_name();
             assert!(
@@ -250,10 +294,59 @@ impl<M: Facet<'static>> TableSpec<M> {
                     .name
                     .unwrap_or_else(|| model.type_identifier.to_snake_case()),
                 schemafull: self.schemafull,
+                relation: self.relation.then_some(Relation {
+                    enforced: self.enforced,
+                }),
                 fields: self.fields,
             },
             _model: PhantomData,
         }
+    }
+
+    /// For a relation: that `M` has the end `name` (`in` or `out`), that it
+    /// is a `Ref` or an enum of them, and that nothing is declared on it
+    /// that an end cannot have (decision AW). `edge` says what the end is
+    /// in a sentence, and `clause` is the relation's for its type.
+    #[track_caller]
+    fn check_end(&self, name: &str, edge: &str, clause: &str) {
+        let model = M::SHAPE;
+        let Some(spec) = self
+            .fields
+            .iter()
+            .find(|spec| spec.field.effective_name() == name)
+        else {
+            let written = if name == "in" { "r#in" } else { name };
+            panic!(
+                "`TableSpec<{model}>`: `relation()` needs a field named `{name}`, for the record \
+                 each edge {edge}, and `{model}` has none; its fields are {}. Write it \
+                 `{written}`, or rename a field with `#[facet(rename = \"{name}\")]`",
+                self.field_names()
+            );
+        };
+        let shape = spec.field.shape();
+        if let Err(why) = end_targets(shape) {
+            panic!(
+                "`TableSpec<{model}>`: `{model}`'s `{name}` has type `{shape}`{why}, but an end of \
+                 an edge is a `Ref`, or an enum whose every variant holds one, since an edge has \
+                 exactly one record at each end"
+            );
+        }
+        assert!(
+            spec.on_delete.is_none(),
+            "`TableSpec<{model}>`: `with_on_delete(\"{name}\", …)` is declared on an end of the \
+             edge, and SurrealDB deletes the edge when either end is deleted, so there is nothing \
+             to choose"
+        );
+        assert!(
+            spec.surreal_type.is_none(),
+            "`TableSpec<{model}>`: `with_type(\"{name}\", …)` is declared on an end of the edge, \
+             whose type is the relation's `{clause}`, from the field's own type"
+        );
+        assert!(
+            !spec.storage.computed && spec.computed.is_none(),
+            "`TableSpec<{model}>`: `{name}` is an end of the edge, which `RELATE` sets, so it \
+             cannot be `cet_storage::computed`"
+        );
     }
 
     /// The field `call` names, for a `with_*` to set.
@@ -361,8 +454,16 @@ pub(crate) struct TableEntry {
     pub(crate) model: &'static Shape,
     pub(crate) name: String,
     pub(crate) schemafull: bool,
+    /// `Some` for an edge table, whose ends are its fields `in` and `out`.
+    pub(crate) relation: Option<Relation>,
     /// One per field of the model, in the struct's order, the id included.
     pub(crate) fields: Vec<FieldSpec>,
+}
+
+/// What makes a table an edge, beside its ends, which its fields hold.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Relation {
+    pub(crate) enforced: bool,
 }
 
 /// A finished table for the model `M`, from [`TableSpec::build`].
@@ -463,24 +564,47 @@ fn holds_only_refs(shape: &Shape) -> Result<(), String> {
             Err(String::new())
         };
     }
-    let Type::User(UserType::Enum(enum_type)) = shape.ty else {
+    enum_targets(shape).map(drop)
+}
+
+/// What an end of an edge refers to: a `Ref`'s `T`, or each variant's of an
+/// enum whose every variant holds one `Ref`, in the variants' order. If
+/// `shape` is neither, the part of the message saying why, which is empty
+/// when the type alone says it.
+pub(crate) fn end_targets(shape: &Shape) -> Result<Vec<&'static Shape>, String> {
+    match ref_target(shape) {
+        Some(target) => Ok(vec![target]),
+        None => match enum_targets(shape)? {
+            targets if targets.is_empty() => Err(", which has no variants".to_string()),
+            targets => Ok(targets),
+        },
+    }
+}
+
+/// Each variant's `Ref` target, for an enum whose every variant holds one
+/// `Ref`; or why `shape` is not one, as [`holds_only_refs`] says it.
+fn enum_targets(shape: &Shape) -> Result<Vec<&'static Shape>, String> {
+    let (Def::Undefined, Type::User(UserType::Enum(enum_type))) = (shape.def, shape.ty) else {
         return Err(String::new());
     };
+    let mut targets = Vec::with_capacity(enum_type.variants.len());
     for variant in enum_type.variants {
         let name = variant.name;
         match variant.data.fields {
-            [only] if ref_target(only.shape()).is_some() => {}
+            [only] => match ref_target(only.shape()) {
+                Some(target) => targets.push(target),
+                None => {
+                    return Err(format!(
+                        ", whose variant `{name}` holds a `{}`",
+                        only.shape()
+                    ));
+                }
+            },
             [] => return Err(format!(", whose variant `{name}` holds nothing")),
-            [only] => {
-                return Err(format!(
-                    ", whose variant `{name}` holds a `{}`",
-                    only.shape()
-                ));
-            }
             _ => return Err(format!(", whose variant `{name}` holds more than a `Ref`")),
         }
     }
-    Ok(())
+    Ok(targets)
 }
 
 /// How a shape that is not a struct with named fields is described, after

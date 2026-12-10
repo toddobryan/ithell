@@ -16,7 +16,7 @@ use super::Storage;
 use super::kind::{Form, Kind, classify, holds_one_value};
 use super::path::Path;
 use crate::OnDelete;
-use crate::table::{FieldSpec, TableEntry};
+use crate::table::{FieldSpec, TableEntry, end_targets};
 
 impl Storage {
     /// SurrealQL that defines every table, for a database to run before
@@ -82,17 +82,66 @@ impl Storage {
         } else {
             "SCHEMALESS"
         };
+        let relation = match table.relation {
+            Some(relation) => format!(
+                " TYPE RELATION IN {} OUT {}{}",
+                self.end_tables(table, "in"),
+                self.end_tables(table, "out"),
+                if relation.enforced { " ENFORCED" } else { "" }
+            ),
+            None => String::new(),
+        };
         let mut lines = vec![
             format!("-- {}", table.name),
-            format!("DEFINE TABLE {name} {mode};"),
+            format!("DEFINE TABLE {name} {mode}{relation};"),
         ];
+        // An edge's ends are defined by its `TYPE RELATION`, and SurrealDB
+        // refuses a `DEFINE FIELD` for one; an end's assertion is added to
+        // the field SurrealDB defined (decision AV).
+        let mut ends = Vec::new();
         for spec in &table.fields {
-            if spec.field.effective_name() != "id" {
-                lines.push(self.define_field(table, &name, spec));
+            let field = spec.field.effective_name();
+            if field == "id" {
+                continue;
             }
+            if table.relation.is_some() && (field == "in" || field == "out") {
+                if let Some(assertion) = self.assertion(table, spec) {
+                    ends.push(format!(
+                        "ALTER FIELD {} ON TABLE {name} ASSERT {assertion};",
+                        escape(field)
+                    ));
+                }
+                continue;
+            }
+            lines.push(self.define_field(table, &name, spec));
         }
+        lines.extend(ends);
         lines.extend(indexes(table, &name));
         lines.join("\n")
+    }
+
+    /// The tables an edge's end `name` may be in, as its `IN` or `OUT`
+    /// writes them: one, or several joined with ` | `, in the order of the
+    /// enum's variants.
+    fn end_tables(&self, table: &TableEntry, name: &str) -> String {
+        let spec = table
+            .fields
+            .iter()
+            .find(|spec| spec.field.effective_name() == name)
+            .expect("`TableSpec::build` checked that an edge has both ends");
+        let targets = end_targets(spec.field.shape())
+            .expect("`TableSpec::build` checked that each end refers to tables");
+        let names: Vec<String> = targets
+            .into_iter()
+            .map(|target| {
+                let table = self
+                    .tables
+                    .get(&target.id)
+                    .expect("`.build()` checked that every `Ref`'s model has a table");
+                escape(&table.name)
+            })
+            .collect();
+        names.join(" | ")
     }
 
     /// A field's `DEFINE FIELD`, its clauses in the oracle's order: `TYPE`,

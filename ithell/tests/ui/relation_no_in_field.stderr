@@ -1,0 +1,5 @@
+error[E0080]: evaluation panicked: `Teaches` has no field named `in`, for the record each edge starts from: write it `r#in`, or rename a field with `#[facet(rename = "in")]`
+  --> tests/ui/relation_no_in_field.rs:30:9
+   |
+30 |         in: Teacher,
+   |         ^^ evaluation of `_` failed here

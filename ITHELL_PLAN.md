@@ -1,6 +1,6 @@
 # ITHELL_PLAN: building Ithell, and moving apcsp onto it
 
-**Status: 2026-12-08, boxes 1 to 6 done; box 7 built (`TABLE_PLAN.md`), awaiting Todd's review.** Every decision this plan builds on is
+**Status: 2026-12-09, boxes 1 to 7 done; box 8 (`relation!`) built by Claude, awaiting Todd's review (`ITHELL_DECISIONS.md` AR to AW, `RELATION_PLAN.md`).** Every decision this plan builds on is
 in `ITHELL_DECISIONS.md`, by its letter (A to M) and its probe findings
 (box 2's 1 to 5, J's 5 and 6). This plan is the work: the boxes in order,
 each one small enough to finish and merge on its own.
@@ -133,8 +133,8 @@ the order.
   is left, is `ITHELL_DECISIONS.md` "What building box 6 found" and the
   list after it. `just ci` green, 251 tests.
 
-- [ ] **7.** **`table!`,** per decisions A and E. BUILT 2026-12-08 by
-  Claude, committed 2026-12-09, awaiting Todd's review (`TABLE_PLAN.md` box 9).
+- [x] **7.** **`table!`,** per decisions A and E. BUILT 2026-12-08 by
+  Claude, committed 2026-12-09, approved by Todd 2026-12-09.
   DECIDED 2026-12-08 as
   `ITHELL_DECISIONS.md` AJ to AQ (with `tables!`, `HasTable<S>` and
   `StorageSpec::with_linked_tables::<S>()`), and built in the boxes of
@@ -154,6 +154,13 @@ the order.
   and, optionally, `ENFORCED`. Its `in` and `out` fields are a `Ref<A>`
   and a `Ref<B>` written `r#in` and `out`, which facet reports as `in` and
   `out` (finding 2), so nothing is renamed.
+
+  DECIDED 2026-12-09 as `ITHELL_DECISIONS.md` AR to AW, and BUILT the
+  same day by Claude at Todd's request (`just ci` green, 311 tests), in the
+  boxes of `RELATION_PLAN.md`. A probe found that surreal-table drops an
+  assertion on `in` or `out` without a word (AV fixes it). An endpoint
+  need not be written `r#in`: `#[facet(rename = "in")] teacher` works
+  too, and is what apcsp's edges do today.
 
 - [ ] **9.** **Queries,** per decisions H and I: create, read by id, read
   many by id, update and delete, each converting through box 5's walk, and
@@ -187,6 +194,10 @@ the order.
   declaration. So models move from the leaves inward, each after the
   tables it refers to. `Language` registers its conversion (finding 5),
   and `GeneralStore`'s `by_id` and `by_ids` become box 9's calls.
+  `QuestionCoversContent` gains `index` on both ends (Todd, 2026-12-09):
+  apcsp's derive asks for them today, inside `#[surreal(…)]`, where
+  surreal-table never read them, so its schema has none
+  (`RELATION_PLAN.md`, "What changed while building" 7).
 
 - [ ] **12.** (Claude) **Delete `reference/`** here, with apcsp's path
   dependency on it, the workspace members and comments that name it, and

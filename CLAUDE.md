@@ -16,11 +16,12 @@ design reasoning these notes link to).
 ## Workspace layout
 
 ```
-ithell/        — the crate: TableSpec (box 4), StorageSpec/Storage (box 5),
-                 Storage::schema (box 6), HasTable/Tables and the registry
-                 (box 7); `src/private.rs` is `__private`, what generated
+ithell/        — the crate: TableSpec (box 4; `relation()`, box 8),
+                 StorageSpec/Storage (box 5), Storage::schema (box 6),
+                 HasTable/Tables and the registry (box 7); `src/private.rs` is `__private`, what generated
                  code calls.
-ithell-macros/ — the proc macros `table!` and `tables!` (box 7),
+ithell-macros/ — the proc macros `table!` and `tables!` (box 7) and
+                 `relation!` (box 8),
                  re-exported by `ithell`. Their goldens are in
                  `ithell/tests/ui/`, since they need `ithell` to expand.
 reference/     — surreal-table and surreal-table-macros, moved from apcsp
@@ -59,9 +60,10 @@ reference/     — surreal-table and surreal-table-macros, moved from apcsp
   with `with_conversion::<T, R>` (AD) first; what the database settled is
   ITHELL_DECISIONS "What building box 6 found".
 - Box 7 (`table!`, `tables!`, `HasTable<S>`, ITHELL_DECISIONS AJ to AQ)
-  is built (2026-12-08, by Claude, `TABLE_PLAN.md`), awaiting Todd's
-  review. Next is box 8, `relation!`, whose API is agreed
-  with Todd before any code (`.claude/memory/next_session.md`).
+  is done (built 2026-12-08 by Claude, `TABLE_PLAN.md`; approved by Todd
+  2026-12-09). Box 8, `relation!` (ITHELL_DECISIONS AR to AW,
+  `RELATION_PLAN.md`), is built (2026-12-09, by Claude), awaiting Todd's
+  review.
 
 ## How Todd works
 

@@ -1,0 +1,5 @@
+error: `in` takes the model each edge starts from: `in: Teacher`, or several as `in: Teacher | Student`
+  --> tests/ui/relation_end_not_a_type.rs:31:13
+   |
+31 |         in: "teacher",
+   |             ^^^^^^^^^

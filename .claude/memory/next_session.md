@@ -1,9 +1,58 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-09: box 7 (table!/tables!/HasTable) COMMITTED + pushed, ci green 269; Todd reviews (TABLE_PLAN box 9); NEXT agree relation! API (box 8)"
+description: "HANDOFF. 2026-12-09: box 8 relation! BUILT (uncommitted), ci green 311; AS revised (end type checked at startup); in/out kept; Todd reviews"
 metadata:
   type: project
 ---
+
+## ▶ 2026-12-09 (evening): box 8 `relation!` BUILT, ci green 311
+
+Todd agreed f-k ("h. perfect. Good catch", "j. I'm going to let you
+build it"). Built RELATION_PLAN boxes 1-7, UNCOMMITTED (with the
+decisions/plan from the entry below): TableSpec relation()/enforced()
++ end checks at build (table.rs, `end_targets` shared with schema and
+__private), schema TYPE RELATION / ALTER FIELD for an end's assert,
+__private has_facet_field/is_end/check_end, macro `Macro::{Table,
+Relation}` in ithell-macros/src/table.rs, `relation!` in lib.rs (grammar
+doc). Tests: table_spec +16, schema +16 (apcsp's 8 edges vs oracle, 7 in
+embedded DB), relation_macro.rs 9, 8 goldens, 1 macro unit test.
+
+Changed while building (RELATION_PLAN "What changed", 7 items; AS
+REVISED): an end's TYPE can't be a compile error (Field.shape is a fn
+pointer, `ShapeRef`; the borrow trick needs the Rust name), so only "no
+field named in/out" + AW keys are compile errors; type/target at startup.
+
+Todd then: a "keep in/out" (recorded in AS), b yes: apcsp's
+QuestionCoversContent gets `index` on both ends in ITHELL_PLAN box 11
+(noted there). OPEN: his review of box 8 + say when to commit. NEXT after: ITHELL_PLAN box 9 (queries; RELATE/INSERT
+RELATION for edges, CREATE is refused on a relation table).
+
+## ▶ 2026-12-09 (later): box 7 APPROVED; box 8 `relation!` PROPOSED
+
+Todd approved box 7 as is (TABLE_PLAN box 9 ticked, ITHELL_PLAN box 7
+ticked). He answered my relation! questions: a `in`/`out` keys inside the
+body, b same parser as table!, c `enforced` bare flag, d same
+HasTable<S> + inventory, e check the endpoints. Written, UNCOMMITTED:
+ITHELL_DECISIONS "Box 8" (AR-AW + probe findings 1-6), RELATION_PLAN.md
+(8 boxes), ITHELL_PLAN box 8 note, CLAUDE.md plans line.
+
+Probe (embedded 4.0.2, temp test deleted): TYPE RELATION auto-defines
+in/out; surreal-table drops TopicRelatesTo's `in` assert (oracle bug);
+`ALTER FIELD in ON t ASSERT` works; deleting an end deletes the edge, so
+on_delete on an endpoint is meaningless ([[surrealdb-schema-findings]] 9).
+
+WAITING on Todd for (proposed, my letters in chat):
+1. AS's how: `out: B | C` union over an enum of Refs (S's form); const
+   check by decl_id + startup check by Shape.id, as sets.
+2. AU: builder `TableSpec::relation()` + `enforced()`, targets read from
+   the fields' types (no targets passed).
+3. AV: schema `... SCHEMAFULL TYPE RELATION IN a OUT b ENFORCED;`, no
+   DEFINE FIELD in/out, endpoint assert as ALTER FIELD.
+4. AW: endpoint may carry index/assert/unique/unique_together; refuse
+   on_delete/type/computed/flexible.
+5. Who builds (box 7 was Claude at his request; default is Todd's runtime).
+Trap to raise when built: TeacherRoom.primary_for (computed
+Option<Ref<Teacher>>, unique) gets REFERENCE by rule R; oracle has none.
 
 ## ▶ 2026-12-09: box 7 COMMITTED + PUSHED; pick up at school here
 

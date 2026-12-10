@@ -1,6 +1,6 @@
-//! A storage crate's set of tables: `tables!` declares it, each `table!`
-//! adds one to it, and [`StorageSpec::with_linked_tables`] gathers them
-//! (decisions AM to AQ).
+//! A storage crate's set of tables: `tables!` declares it, each `table!` and
+//! `relation!` adds one to it, and [`StorageSpec::with_linked_tables`]
+//! gathers them (decisions AM to AQ, and AT).
 
 use std::any::TypeId;
 
@@ -12,7 +12,8 @@ use crate::{StorageSpec, Table};
 /// A storage crate's set of tables and conversions, declared with
 /// [`tables!`](macro@crate::tables).
 ///
-/// Each [`table!`](macro@crate::table) adds its table to the set named
+/// Each [`table!`](macro@crate::table) and
+/// [`relation!`](macro@crate::relation) adds its table to the set named
 /// `IthellTables` where it is written, and
 /// [`StorageSpec::with_linked_tables`] gathers a set's tables and
 /// conversions into one `Storage`.

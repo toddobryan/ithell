@@ -1,0 +1,17 @@
+error[E0080]: evaluation panicked: `Teaches`'s `teacher` is an end of the edge, and SurrealDB deletes the edge when either end is deleted, so `on_delete` has nothing to choose
+  --> tests/ui/relation_keys_on_an_end.rs:47:22
+   |
+47 |         teacher => { on_delete: cascade, type: "record<teacher>" },
+   |                      ^^^^^^^^^ evaluation of `_` failed here
+
+error[E0080]: evaluation panicked: `Teaches`'s `teacher` is an end of the edge, whose type is the relation's, from the field's own type
+  --> tests/ui/relation_keys_on_an_end.rs:47:42
+   |
+47 |         teacher => { on_delete: cascade, type: "record<teacher>" },
+   |                                          ^^^^ evaluation of `_` failed here
+
+error[E0080]: evaluation panicked: `Teaches`'s `place` is an end of the edge, which `RELATE` sets, so it cannot be `computed`
+  --> tests/ui/relation_keys_on_an_end.rs:48:20
+   |
+48 |         place => { computed: "section:none" },
+   |                    ^^^^^^^^ evaluation of `_` failed here

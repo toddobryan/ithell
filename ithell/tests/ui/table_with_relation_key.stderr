@@ -1,0 +1,5 @@
+error: `in` is a key of `relation!`: an edge table is declared with `ithell::relation! { … }`
+  --> tests/ui/table_with_relation_key.rs:31:9
+   |
+31 |         in: Teacher,
+   |         ^^

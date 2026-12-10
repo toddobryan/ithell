@@ -1,0 +1,5 @@
+error: `Section` is written twice
+  --> tests/ui/relation_union_repeated.rs:32:24
+   |
+32 |         out: Section | Section,
+   |                        ^^^^^^^

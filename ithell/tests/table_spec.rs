@@ -581,3 +581,239 @@ fn with_name_twice_is_refused() {
 fn schemaless_twice_is_refused() {
     let _ = question().schemaless().schemaless();
 }
+
+// ----- Relations (decisions AU and AW) -----------------------------------
+//
+// `relation()` makes the table an edge, whose ends are its fields named `in`
+// and `out`; `.build()` reads what each end refers to from its type.
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Teacher {
+    id: Ref<Teacher>,
+}
+
+/// An edge whose ends are renamed, as apcsp's are.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Teaches {
+    id: Ref<Teaches>,
+    since: Option<u32>,
+    #[facet(rename = "in")]
+    teacher: Ref<Teacher>,
+    #[facet(rename = "out")]
+    course: Ref<Course>,
+}
+
+/// Ends written as raw identifiers, one of them a union.
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Covers {
+    id: Ref<Covers>,
+    r#in: Ref<Teacher>,
+    out: Parent,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct NoIn {
+    id: Ref<NoIn>,
+    teacher: Ref<Teacher>,
+    out: Ref<Course>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct NoOut {
+    id: Ref<NoOut>,
+    r#in: Ref<Teacher>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct OptionalEnd {
+    id: Ref<OptionalEnd>,
+    r#in: Option<Ref<Teacher>>,
+    out: Ref<Course>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct ListEnd {
+    id: Ref<ListEnd>,
+    r#in: Ref<Teacher>,
+    out: Vec<Ref<Course>>,
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct MixedEnd {
+    id: Ref<MixedEnd>,
+    r#in: Ref<Teacher>,
+    out: NotAllRefs,
+}
+
+/// A union end with a `Default`, the only kind `cet_storage::computed`
+/// accepts on an end (a `Ref` has no `Default`).
+#[derive(Facet, Clone, Debug, PartialEq)]
+#[repr(u8)]
+enum Placeholder {
+    Course(Ref<Course>),
+    Source(Ref<Source>),
+}
+
+impl Default for Placeholder {
+    fn default() -> Self {
+        Self::Course(Ref::new("none"))
+    }
+}
+
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct ComputedEnd {
+    id: Ref<ComputedEnd>,
+    r#in: Ref<Teacher>,
+    #[facet(cet_storage::computed)]
+    out: Placeholder,
+}
+
+#[gtest]
+fn a_relation_builds() {
+    let table = TableSpec::<Teaches>::new()
+        .relation()
+        .enforced()
+        .with_index("in")
+        .with_index("out")
+        .with_assert("in", "$value != NONE")
+        .build();
+    expect_that!(table.name(), eq("teaches"));
+}
+
+#[gtest]
+fn a_relation_need_not_be_enforced() {
+    expect_that!(
+        TableSpec::<Teaches>::new().relation().build().name(),
+        eq("teaches")
+    );
+}
+
+/// An end may be an enum whose every variant holds one `Ref` (AS).
+#[gtest]
+fn an_end_may_be_a_union() {
+    expect_that!(
+        TableSpec::<Covers>::new()
+            .relation()
+            .enforced()
+            .build()
+            .name(),
+        eq("covers")
+    );
+}
+
+/// Only `relation()` makes a field named `in` an end.
+#[gtest]
+fn a_table_may_have_a_field_named_in() {
+    let table = TableSpec::<OptionalEnd>::new()
+        .with_on_delete("in", OnDelete::Cascade)
+        .with_type("out", "record<course>")
+        .build();
+    expect_that!(table.name(), eq("optional_end"));
+}
+
+#[test]
+#[should_panic(
+    expected = "`TableSpec<NoIn>`: `relation()` needs a field named `in`, for the record each edge starts from, and `NoIn` has none; its fields are `id`, `teacher` and `out`. Write it `r#in`, or rename a field with `#[facet(rename = \"in\")]`"
+)]
+fn a_relation_with_no_in_is_refused() {
+    let _ = TableSpec::<NoIn>::new().relation().build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`TableSpec<NoOut>`: `relation()` needs a field named `out`, for the record each edge ends at, and `NoOut` has none; its fields are `id` and `in`. Write it `out`, or rename a field with `#[facet(rename = \"out\")]`"
+)]
+fn a_relation_with_no_out_is_refused() {
+    let _ = TableSpec::<NoOut>::new().relation().build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`TableSpec<OptionalEnd>`: `OptionalEnd`'s `in` has type `Option<Ref<Teacher>>`, but an end of an edge is a `Ref`, or an enum whose every variant holds one, since an edge has exactly one record at each end"
+)]
+fn an_optional_end_is_refused() {
+    let _ = TableSpec::<OptionalEnd>::new().relation().build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`TableSpec<ListEnd>`: `ListEnd`'s `out` has type `Vec<Ref<Course>>`, but an end of an edge is a `Ref`, or an enum whose every variant holds one, since an edge has exactly one record at each end"
+)]
+fn a_list_end_is_refused() {
+    let _ = TableSpec::<ListEnd>::new().relation().build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`TableSpec<MixedEnd>`: `MixedEnd`'s `out` has type `NotAllRefs`, whose variant `Named` holds a `String`, but an end of an edge is a `Ref`, or an enum whose every variant holds one, since an edge has exactly one record at each end"
+)]
+fn a_union_end_with_a_variant_that_is_not_a_ref_is_refused() {
+    let _ = TableSpec::<MixedEnd>::new().relation().build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`TableSpec<Teaches>`: `enforced()` needs `relation()`, since only an edge has ends whose records must exist"
+)]
+fn enforced_without_relation_is_refused() {
+    let _ = TableSpec::<Teaches>::new().enforced().build();
+}
+
+/// Refused at `.build()`, so the order the calls come in does not matter.
+#[test]
+#[should_panic(
+    expected = "`TableSpec<Teaches>`: `with_on_delete(\"in\", …)` is declared on an end of the edge, and SurrealDB deletes the edge when either end is deleted, so there is nothing to choose"
+)]
+fn on_delete_on_an_end_is_refused() {
+    let _ = TableSpec::<Teaches>::new()
+        .with_on_delete("in", OnDelete::Reject)
+        .relation()
+        .build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`TableSpec<Teaches>`: `with_type(\"out\", …)` is declared on an end of the edge, whose type is the relation's `OUT`, from the field's own type"
+)]
+fn a_type_on_an_end_is_refused() {
+    let _ = TableSpec::<Teaches>::new()
+        .relation()
+        .with_type("out", "record<course>")
+        .build();
+}
+
+/// `flexible` needs `type: "object"`, which is refused first.
+#[test]
+#[should_panic(
+    expected = "`TableSpec<Teaches>`: `with_type(\"in\", …)` is declared on an end of the edge, whose type is the relation's `IN`, from the field's own type"
+)]
+fn flexible_on_an_end_is_refused_by_its_type() {
+    let _ = TableSpec::<Teaches>::new()
+        .relation()
+        .with_type("in", "object")
+        .with_flexible("in")
+        .build();
+}
+
+#[test]
+#[should_panic(
+    expected = "`TableSpec<ComputedEnd>`: `out` is an end of the edge, which `RELATE` sets, so it cannot be `cet_storage::computed`"
+)]
+fn a_computed_end_is_refused() {
+    let _ = TableSpec::<ComputedEnd>::new()
+        .relation()
+        .with_computed("out", "course:none")
+        .build();
+}
+
+#[test]
+#[should_panic(expected = "`relation()` is written twice")]
+fn relation_twice_is_refused() {
+    let _ = TableSpec::<Teaches>::new().relation().relation();
+}
+
+#[test]
+#[should_panic(expected = "`enforced()` is written twice")]
+fn enforced_twice_is_refused() {
+    let _ = TableSpec::<Teaches>::new().relation().enforced().enforced();
+}

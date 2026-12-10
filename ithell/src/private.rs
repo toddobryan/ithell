@@ -1,4 +1,4 @@
-//! What the code `table!` and `tables!` generate calls. Not public API: a
+//! What the code `table!`, `relation!` and `tables!` generate calls. Not public API: a
 //! storage crate reaches these only through the macros, so it need not
 //! depend on `inventory`, `facet` or `cet` for them.
 //!
@@ -33,6 +33,64 @@ pub const fn facet_name(model: &'static Shape, rust_name: &str) -> &'static str 
     match field(model, rust_name) {
         Some(field) => field.effective_name(),
         None => panic!("`table!` named a field its model does not have"),
+    }
+}
+
+/// Whether `model` has a field whose facet name is `facet_name`: an edge's
+/// end, `in` or `out`, whatever its Rust name.
+pub const fn has_facet_field(model: &'static Shape, facet_name: &str) -> bool {
+    let fields = fields(model);
+    let mut i = 0;
+    while i < fields.len() {
+        if str_eq(fields[i].effective_name(), facet_name) {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// Whether the field of `model` whose Rust name is `rust_name` is an end of
+/// an edge: its facet name is `in` or `out`.
+pub const fn is_end(model: &'static Shape, rust_name: &str) -> bool {
+    match field(model, rust_name) {
+        Some(field) => {
+            let name = field.effective_name();
+            str_eq(name, "in") || str_eq(name, "out")
+        }
+        None => false,
+    }
+}
+
+/// `relation!`'s check, when the table is first built, that the end `end`
+/// of `model` refers to exactly the models its key names, `written` as the
+/// dev wrote them. Compared by `Shape.id`, which a `const` cannot read, so
+/// this is not a compile error (decision AS). An end that is not a `Ref` or
+/// an enum of them is left to the builder, which refuses it.
+///
+/// # Panics
+///
+/// If the end refers to other models, or to more or fewer.
+pub fn check_end(model: &'static Shape, end: &str, models: &[&'static Shape], written: &str) {
+    let Some(field) = fields(model)
+        .iter()
+        .find(|field| field.effective_name() == end)
+    else {
+        return;
+    };
+    let Ok(targets) = crate::table::end_targets(field.shape()) else {
+        return;
+    };
+    let same = targets.len() == models.len()
+        && targets
+            .iter()
+            .all(|target| models.iter().any(|model| model.id == target.id));
+    if !same {
+        let found: Vec<String> = targets.iter().map(|target| format!("`{target}`")).collect();
+        panic!(
+            "`{model}`'s `{end}` refers to {}, but `relation!` says `{end}: {written}`",
+            found.join(" or ")
+        );
     }
 }
 
