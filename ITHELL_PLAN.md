@@ -1,6 +1,6 @@
 # ITHELL_PLAN: building Ithell, and moving apcsp onto it
 
-**Status: 2026-12-09, boxes 1 to 8 done (box 8 committed `36d7efe`, awaiting Todd's review). Boxes 9 to 11 are to be built together, the queries as apcsp's move needs them (Todd, 2026-12-09); Ithell's query API proposed as `ITHELL_DECISIONS.md` AX to AZ; apcsp's side in apcsp-dioxus's `ITHELL_MIGRATION_DECISIONS.md`.** Every decision this plan builds on is
+**Status: 2026-12-09, boxes 1 to 8 done (box 8 committed `36d7efe`, awaiting Todd's review). Boxes 9 to 11 are to be built together, the queries as apcsp's move needs them (Todd, 2026-12-09); Ithell's query API decided as `ITHELL_DECISIONS.md` AX to AZ; apcsp's side decided in apcsp-dioxus's `ITHELL_MIGRATION_DECISIONS.md` (A to F), worked in its `ITHELL_MIGRATION_PLAN.md` on apcsp's branch `ithell`.** Every decision this plan builds on is
 in `ITHELL_DECISIONS.md`, by its letter (A to M) and its probe findings
 (box 2's 1 to 5, J's 5 and 6). This plan is the work: the boxes in order,
 each one small enough to finish and merge on its own.
@@ -164,7 +164,7 @@ the order.
 
 - [ ] **9.** **Queries,** per decisions H and I. Built with boxes 10 and
   11, each call when a store needs it (Todd, 2026-12-09). Its API is
-  proposed as `ITHELL_DECISIONS.md` AX to AZ; which calls apcsp needs, and
+  decided as `ITHELL_DECISIONS.md` AX to AZ; which calls apcsp needs, and
   which stay raw SurrealQL, is apcsp-dioxus's
   `ITHELL_MIGRATION_DECISIONS.md`, which also proposes moving every model
   at once on a branch (revising K). The original scope: create, read by id, read

@@ -1242,7 +1242,8 @@ the builder, panics at `.build()`.
 
 ## Box 9: queries
 
-Proposed by Claude, 2026-12-09; NOT decided. Todd, the same day: build
+Proposed by Claude, 2026-12-09; AX to AZ DECIDED by Todd the same day.
+Todd, the same day: build
 box 9 with boxes 10 and 11, each call when one of apcsp's stores needs
 it. What apcsp needs, call by call, and what stays raw SurrealQL, is
 apcsp-dioxus's `ITHELL_MIGRATION_DECISIONS.md`, which also holds the
@@ -1250,7 +1251,7 @@ decisions about apcsp's own code. These three are Ithell's, since any app
 would need them.
 
 **AX. The calls are methods on `Storage`, given the connection.
-PROPOSED.**
+DECIDED (Todd, 2026-12-09).**
 
 | Call | SurrealQL Ithell writes |
 |---|---|
@@ -1273,13 +1274,16 @@ method and nothing else. The other shape, a wrapper holding the
 connection and the `Storage`, would need a second wrapper for a
 transaction.
 
-**AY. `ithell` depends on the `surrealdb` SDK. PROPOSED: a plain
-dependency, without default features.** apcsp already depends on it, at
+**AY. `ithell` depends on the `surrealdb` SDK: a plain dependency,
+without default features. DECIDED (Todd, 2026-12-09), "probably for all
+time. It's hard to write a SurrealDB helper crate without depending on
+it."** apcsp already depends on it, at
 the same version (4.0.2), and ithell's tests already build it (with
 `kv-mem`). A feature would spare a crate that wants only the schema, and
 none does yet.
 
-**AZ. One error type, and a refused write names its field. PROPOSED.**
+**AZ. One error type, and a refused write names its field. DECIDED
+(Todd, 2026-12-09).**
 `QueryError`: the database's own error, the walk's `WriteError` or
 `ReadError`, or `Refused`, for a write the schema refused, with the table,
 the field or index, and the rule. SurrealDB's messages name the field

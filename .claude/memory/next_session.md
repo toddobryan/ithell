@@ -1,11 +1,23 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-09: box 8 committed 36d7efe; MIGRATION_DECISIONS.md proposed (queries inventory, A-H); waiting on Todd; no apcsp code yet"
+description: "HANDOFF. 2026-12-09: AX-AZ DECIDED; apcsp move STARTED on apcsp branch `ithell` (ITHELL_MIGRATION_PLAN.md); Todd migrating first models by hand"
 metadata:
   type: project
 ---
 
-## ▶ 2026-12-09 (night): box 8 COMMITTED 36d7efe; migration PROPOSED
+## ▶ 2026-12-09 (late night): AX-AZ DECIDED, apcsp move STARTED
+
+Todd: a/b/c yes (AY "probably for all time"), apcsp A-F yes (A rider:
+look for Ithell calls that replace raw SurrealQL), D corrected (models
+and declarations change together). Marked in ITHELL_DECISIONS + PLAN
+here, UNCOMMITTED. In apcsp: branch `ithell`, cet + cet-storage deps,
+ITHELL_MIGRATION_PLAN.md (14 boxes; Ithell's query calls are its boxes
+7-9). Todd moves AcademicYear/Section/Teaches BY HAND first, to feel the
+API as a dev: anything awkward is an Ithell finding. Box 7 here (get,
+get_many, QueryError): tests by Claude ahead, runtime Todd's unless he
+hands it off. After the move: upgrade every dependency (Todd).
+
+## 2026-12-09 (night): box 8 COMMITTED 36d7efe; migration PROPOSED
 
 Todd: "Commit and push" (done), then: hold box 9, build it with 10 and
 11; find which queries apcsp needs, which are easy, which stay raw; "ready
