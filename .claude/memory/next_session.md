@@ -1,9 +1,38 @@
 ---
 name: next-session
-description: "HANDOFF. 2026-12-10: get/get_many decided (BB) + tests/query.rs written (red until Todd's runtime); #[facet(default)] read (has_default), with cet K; defaults SETTLED at home (cet L); BA built + pushed, Todd to review; apcsp move on apcsp branch `ithell`"
+description: "HANDOFF 2026-12-10 NIGHT (top section): BF (query API) proposed, unanswered; WIP pushed non-compiling; next Claude box 7 tests. Earlier 2026-12-10: get/get_many decided (BB) + tests/query.rs written (red until Todd's runtime); #[facet(default)] read (has_default), with cet K; defaults SETTLED at home (cet L); BA built + pushed, Todd to review; apcsp move on apcsp branch `ithell`"
 metadata:
   type: project
 ---
+## ▶ HANDOFF 2026-12-10 (night) -> next session: pick up here
+
+Pushed WITH WORK IN PROGRESS that does not compile, by Todd's ask
+("commit and push everything"), `--no-verify` (fmt hook can't parse it):
+- ithell `query.rs`: Todd's first lines of `pub async fn query(` (box 13,
+  jumped ahead). Claude proposed its API as **BF** (ITHELL_DECISIONS):
+  `query` is a plain fn returning a builder `Query<'a, C: Connection>`
+  (`bind(name, &T)` holds the first WriteError till `.await`; IntoFuture
+  = boxed Send future; `Response::take::<T: Facet>(index)`). Todd has NOT
+  answered BF 1-5: ask first, then Claude writes box 14's tests.
+- apcsp `storage/src/stores/general.rs`: DONE by Todd: blanket
+  `impl<C: ithell::Connection> GeneralStore for C`, bodies =
+  `STORAGE.get/get_many(self, …)` (Claude explained: one impl, not one
+  per engine; `dyn Connection` impossible, generic sealed method).
+- apcsp `role.rs`: Todd mid-way: RoleStore on `impl<C: Connection>`,
+  signatures moved to `Ref<User>`/`RoleRef`. `role_by_id`'s match: the
+  Sysadmin arm lacks `?` (`.await.map` vs `.await?.map`), and the arms
+  give `Option<Role>` while the fn returns `Result<Option<Role>>` (wrap
+  the match in `Ok(…)`); `roles_by_ids` still calls `by_ids` +
+  `Role::try_from` -> loop over `role_by_id` instead (decision C). The
+  raw queries (`self.query(q).bind(…)`) are the SDK's and need
+  `STORAGE.query` (BF) once it exists.
+Decided today: BD (Refused: what user input causes; Rust AND stored
+field names, "in field X (renamed to Y in the table)"; Ithell's message
+with SurrealDB's error as `source()`), BE (the 8 messages, table in
+ITHELL_DECISIONS; create/relate need only `T: Facet<'static>`).
+NEXT for Claude: QUERY_PLAN box 7 (tests for create/relate/Refused,
+pinning BE's messages), and BF's tests once Todd answers.
+
 
 ## ▶ 2026-12-10 (home, later): box 7 tests WRITTEN, Todd's runtime next
 
@@ -50,6 +79,15 @@ DOCUMENTED fns, so undocumented pub fns slip through) and fixed a broken
 intra-doc link (`just docs` uses --document-private-items). Committed
 locally, not pushed. NEXT: part 1's checkpoint (apcsp GeneralStore/role
 stores on get/get_many), then part 2 box 6 (probe refusals).
+Pushed ithell after part 1. BOX 6 PROBED (findings table + BD PROPOSED in
+ITHELL_DECISIONS, "What QUERY_PLAN box 6 found"): every refusal is a
+STATEMENT error (take), not await. UNIQUE = structured AlreadyExists(Index
+{name,value,record}); taken id = AlreadyExists(Record); ENFORCED missing
+end = NotFound(Record); ASSERT / READONLY change / ON DELETE REJECT /
+unknown field = Internal, text only; type/missing field = Validation.
+UPDATE CONTENT omitting READONLY keeps it; UPDATE ONLY missing = NONE (no
+create); DELETE missing = []. BD 4 (stored vs Rust field names) and BD 5
+(whose message) open. Probe source: scratchpad refusalprobe (temporary).
 
 
 ## ▶ 2026-12-10 (latest): `#[facet(default)]` READ, built by Claude at Todd's ask

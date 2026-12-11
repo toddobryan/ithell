@@ -1403,6 +1403,161 @@ mod sealed {
 6. **`&Surreal<C>` is not a `Connection`.** Every call takes `&impl
    Connection`, so the reference is already there.
 
+### What QUERY_PLAN box 6 found (probed 2026-12-10, SDK and server 4.0.2)
+
+Each refusal, sent through the SDK to an in-memory database, as Ithell
+would see it. **Every one is a statement error, from `take`, never from
+the `.await`**, so today `get`'s `?` would make each a `Database` error.
+
+| # | Refused write | `kind_str()` / `details()` | Message |
+|---|---|---|---|
+| 1 | `ASSERT` fails (`$value != ''`) | `Internal` | ``Found '' for field `name`, with record `person:…`, but field must conform to: $value != ''`` |
+| 2 | `string::is_email` | `Internal` | the same shape; the rule is SurrealDB's rewrite (`$value = NONE OR string::is_email($value)` for what was written `IS NONE OR …`) |
+| 3 | integer range | `Internal` | the same shape |
+| 4 | wrong type | `Validation(InvalidRequest)` | ``Couldn't coerce value for field `age` of `person:…`: Expected `none \| int` but found `'x'` `` |
+| 5 | wrong type, nested object | `Validation(InvalidRequest)` | the same shape, naming the top-level field (`data`) |
+| 6 | required field missing | `Validation(InvalidRequest)` | the same shape, ``found `NONE` `` |
+| 7 | `UNIQUE`, one column | `AlreadyExists(Index { name, value, record })` | ``Database index `uq_person_username` already contains 'ada', with record `person:ada` `` |
+| 8 | `UNIQUE`, two columns | `AlreadyExists(Index { … })`, `value: "['1', '2']"` | the same shape |
+| 9 | record id taken | `AlreadyExists(Record { id })` | ``Database record `person:ada` already exists`` |
+| 10 | `ENFORCED` edge, an end missing | `NotFound(Record { id })` | `The record 'person:nobody' does not exist` (which end is not said) |
+| 11 | `ON DELETE REJECT` | `Internal` | ``Cannot delete `person:ada` as it is referenced by `pet:rex` with an ON DELETE REJECT clause`` |
+| 12 | `READONLY` field changed | `Internal` | ``Found changed value for field `created_at`, with record `person:ada`, but field is readonly`` |
+| 13 | field not in a `SCHEMAFULL` table | `Internal` | `Found field 'extra', but no such field exists for table 'person'` |
+
+And, for box 11: `UPDATE ONLY … CONTENT` that **leaves out** a `READONLY`
+field keeps its stored value (so `update` can simply not send
+`created_at`); `UPDATE ONLY` on a missing record succeeds with `NONE` and
+creates nothing; `DELETE` of a missing record succeeds with `[]`.
+
+So the `UNIQUE` index, a taken record id and an `ENFORCED` edge's missing
+end come back **structured**: the index's name, the clashing value and
+the record that holds it, with no text to parse. An `ASSERT`, a
+`READONLY` field and `ON DELETE REJECT` are `Internal`, and name the
+field (or the records) only in the message, in backticks, in a fixed
+sentence.
+
+**BD. `QueryError::Refused`. DECIDED (Todd, 2026-12-10: 1 to 3 as
+proposed, 4 and 5 as below), for QUERY_PLAN box 6.**
+
+1. **What is `Refused`: what a user's input can cause.** An `ASSERT`
+   (1 to 3), a `UNIQUE` index (7, 8), a taken record id (9), an
+   `ENFORCED` edge's missing end (10), `ON DELETE REJECT` (11), and a
+   changed `READONLY` field (12). Each is something a form can show
+   ("that username is taken", "not a valid email"). **What stays
+   `Database`: a type the schema will not take, a missing field, an
+   unknown field (4 to 6, 13).** The walk writes the model's own types,
+   so these mean the model and the schema disagree, a bug, and their
+   messages already say so.
+2. **The shape:** `Refused(Refusal)`, `Refusal` a public enum with one
+   variant per kind, each holding the table and what it names:
+   `Assert { table, field, rule }`, `Unique { table, index, fields,
+   existing }`, `RecordExists { id }`, `MissingEnd { id }`,
+   `Referenced { record, by }`, `Readonly { table, field }`. A form
+   needs the FIELD; for `Unique`, Ithell maps the index name back to its
+   fields through the `Storage` (its own `uq_<table>_<columns>` names, AH),
+   and a name it did not make leaves `fields` empty.
+3. **Text that does not match stays `Database`.** Rows 1, 11 and 12 are
+   read from SurrealDB's sentence; if an upgrade changes it, the error is
+   still an error, only less helpful, never a wrong field. One test per
+   row pins each sentence, so the upgrade fails a test instead of passing
+   quietly.
+4. **Field names: both** (Todd). A refusal that names a field gives the
+   model's Rust field name and, when it differs, the stored one, and the
+   message says so: "in field X (renamed to Y in the table)". Ithell
+   knows both from the table's entry. For `MissingEnd`, Ithell knows the
+   edge it sent, so it can say which end (`in` or `out`) the missing id
+   was in.
+5. **The message: both** (Todd). `Refused`'s message is Ithell's own,
+   naming the model and field; the SurrealDB error it came from is kept
+   and is its `source()`, so a dev can always reach SurrealDB's words,
+   and if Ithell's message is ever wrong, the original is still there.
+   Unlike `Database`, `Write` and `Read`, which pass the inner message on
+   unchanged, `Refused`'s differs from its source, so an error chain
+   (`anyhow`'s `{:#}`) prints both without printing either twice. In
+   thiserror's terms: `Refused { refusal: Refusal, source:
+   surrealdb::Error }`, displayed as `refusal`, with `source` as the
+   source.
+
+**BE. `Refused`'s messages, and `create`'s bound. DECIDED (Todd,
+2026-12-10: "yes and yes").**
+
+1. **The messages,** pinned by QUERY_PLAN box 7's tests:
+
+   | Kind | Message |
+   |---|---|
+   | Assert | ``The value in field `User.email` does not pass its assertion: $value = NONE OR string::is_email($value)`` |
+   | Assert, renamed | ``The value in field `TopicRelatesTo.topic` (renamed to `in` in the table) does not pass its assertion: $value.content.type = 'topic'`` |
+   | Unique, one field | ``Another `User` (`user:ada`) already has this value in field `User.username` `` |
+   | Unique, two fields | ``Another `Person` (`person:ada`) already has these values in fields `Person.a` and `Person.b` `` |
+   | RecordExists | ``A `User` with id `user:ada` already exists`` |
+   | MissingEnd | ``The record in field `Teaches.teacher` (renamed to `in` in the table), `teacher:x`, does not exist`` |
+   | Referenced | ``Cannot delete `person:ada`: `pet:rex` refers to it, and its reference rejects the deletion`` |
+   | Readonly | ``Field `Assignment.created_at` is read-only, but the value sent differs from the one stored`` |
+
+   The assertion is SurrealDB's rewrite of the rule, the only form it
+   reports; `Referenced` cannot name the referring field, which
+   SurrealDB does not say.
+2. **`create` and `relate` need only `T: Facet<'static>`,** as BB 1
+   decided for `get`: a type with no table is the walk's `Write` error,
+   and no caller names `S`.
+
+**BF. `Storage::query`, any SurrealQL through Ithell. PROPOSED (Claude,
+2026-12-10, at Todd's ask while he began writing it), for QUERY_PLAN
+box 13. Todd stopped for the night before answering.**
+
+```rust
+impl Storage {
+    pub fn query<'a, C: Connection>(&'a self, db: &'a C, sql: impl Into<Cow<'a, str>>) -> Query<'a, C>;
+}
+
+pub struct Query<'a, C: Connection> {
+    storage: &'a Storage,
+    inner: surrealdb::method::Query<'a, <C as Sealed>::Engine>, // db.query(Token(()), sql)
+    error: Option<WriteError>,       // the first bind the walk refused
+    _connection: PhantomData<&'a C>, // C appears only inside Engine
+}
+impl<'a, C: Connection> Query<'a, C> {
+    pub fn bind<T: Facet<'static>>(self, name: &str, value: &T) -> Self;
+}
+impl<'a, C: Connection> IntoFuture for Query<'a, C> {
+    type Output = Result<Response<'a>, QueryError>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send + 'a>>;
+}
+
+pub struct Response<'a> {
+    storage: &'a Storage,
+    inner: surrealdb::IndexedResults,
+}
+impl Response<'_> {
+    pub fn take<T: Facet<'static>>(&mut self, index: usize) -> Result<T, QueryError>;
+    pub fn num_statements(&self) -> usize;
+}
+```
+
+1. **Use:** `let mut response = STORAGE.query(&db, "…").bind("user",
+   &user_ref).await?;` then `let rows: Vec<Course> = response.take(0)?;`.
+   `query` is NOT an `async fn` (Todd's first draft was): the binds come
+   after it, so it returns a builder that is `.await`ed, as the SDK's is.
+2. **A bind the walk refuses is held until `.await`:** `bind` keeps the
+   first `WriteError` and returns `Self`, so chains stay clean; `.await`
+   gives it back as `QueryError::Write` without sending anything. The
+   SDK's own `bind` does the same.
+3. **`take::<T>(index)` reads statement `index` with the walk,** `T` any
+   `Facet`: `Vec<Course>` for a `SELECT`, `Option<Course>` for `… FROM
+   ONLY`, a scalar for `RETURN …`. A failed statement is `Database` from
+   `take`; part 2's `Refused` mapping (BD) applies here too, since raw
+   writes (apcsp's `set_password`) can be refused like `create`.
+4. **`Query` is generic over the connection, not the engine,** so no
+   public signature mentions the private `Sealed`; the `PhantomData` is
+   there because Rust refuses a type parameter a struct never uses
+   (Ithell-side clutter, allowed by Todd's API-for-users rule).
+5. **`IntoFuture` gives a boxed `Send` future, as the SDK's `Query`
+   does** (SDK `method/query.rs:410`, `BoxFuture`), so `.await` works
+   directly and apcsp's axum handlers can hold it. The body is an `async
+   move` block: return the held error if any; `self.inner.await?`; wrap
+   in `Response`.
+
 ## The macros' names, revisited
 
 **BA. `storage!` names the set, and `tables!` and `relations!` declare

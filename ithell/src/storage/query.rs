@@ -1,4 +1,6 @@
 mod connection;
+use std::marker::PhantomData;
+
 use cet::Ref;
 pub use connection::Connection;
 
@@ -8,7 +10,8 @@ use facet::Facet;
 use surrealdb_types::Value;
 
 use crate::Storage;
-use crate::storage::query::connection::sealed::Token;
+use crate::storage::query::connection::sealed::{Sealed, Token};
+use crate::WriteError;
 
 impl Storage {
     /// The record `id` refers to, read into a `T`, or `None` if there is
@@ -78,4 +81,48 @@ impl Storage {
             .collect::<Result<Vec<T>, _>>()?;
         Ok(models)
     }
+
+    /// Any SurrealQL through Ithell: each bound value written by the walk,
+    /// each statement's result read by it.
+    pub fn query<'a, C: Connection>(&'a self, db: &'a C, sql: impl Into<Cow<'a, str>>) -> Query<'a, C> {
+        Query {
+            storage: self,
+            inner: db.query(Token(()), sql),
+            error: None,
+            _connection: PhantomData,
+        }
+    }
+}
+
+pub struct Query<'a, C: Connection> {
+    storage: &'a Storage,
+    inner: surrealdb::method::Query<'a, <C as Sealed>::Engine>,  // from db.query(Token(()), sql)
+    error: Option<WriteError>,          // the first bind the walk refused
+    _connection: PhantomData<&'a C>,    // C appears only inside Engine
+}
+
+impl<'a, C: Connection> Query<'a, C> {
+    pub fn bind<T: Facet<'static>>(self, name: &str, value: &T) -> Self {
+        
+        let new_inner: R = self.inner.bind((name, self.storage.to_value(value))) {
+        
+        };
+
+
+    }
+}
+
+impl<'a, C: Connection> IntoFuture for Query<'a, C> {
+    type Output = Result<Response<'a>, QueryError>;
+    type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send + 'a>>;
+}
+
+pub struct Response<'a> {
+    storage: &'a Storage,
+    inner: surrealdb::IndexedResults,
+}
+
+impl Response<'_> {
+    pub fn take<T: Facet<'static>>(&mut self, index: usize) -> Result<T, QueryError>;
+    pub fn num_statements(&self) -> usize;
 }

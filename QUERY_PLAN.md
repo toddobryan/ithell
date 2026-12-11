@@ -1,8 +1,12 @@
 # QUERY_PLAN: Ithell's queries
 
-**Status: 2026-12-10. Part 1 done (boxes 1 to 5: `get`, `get_many`,
-`QueryError`, `Connection`; `just ci` green, 345 tests); its checkpoint,
-apcsp's stores on them, is next, then part 2.** This is `ITHELL_PLAN.md` box 9,
+**Status: 2026-12-10 (night). Part 1 done (boxes 1 to 5: `get`,
+`get_many`, `QueryError`, `Connection`). Box 6 done (refusals probed;
+`Refused` decided as BD and BE). Box 13 jumped ahead: `query`'s API
+proposed as BF, not yet answered, and Todd's first lines of it in
+`query.rs` do not compile yet (pushed as work in progress). Box 7 (tests
+for `create`, `relate`, `Refused`) is Claude's next; apcsp's checkpoint
+stores are under way (`GeneralStore` done, `RoleStore` in progress).** This is `ITHELL_PLAN.md` box 9,
 split into boxes of its own, as boxes 5, 7 and 8 were. Its decisions are
 `ITHELL_DECISIONS.md` I (how much query API), H (no `…ForCreate`; fields
 the database sets are not sent), AX to AZ (the calls, the SDK, the one
@@ -90,7 +94,7 @@ apcsp's box 12.
 
 ## Part 2: writing (apcsp's box 8)
 
-- [ ] **6.** (Claude) **Probe what SurrealDB says when it refuses a
+- [x] **6.** (Claude; decided by Todd as BD and BE, 2026-12-10) **Probe what SurrealDB says when it refuses a
   write,** then propose `QueryError::Refused` (AZ). Each case on 4.0.2,
   the exact message, and whether it is a query error or a statement
   error: an `ASSERT` that fails (including `string::is_email`, the email
