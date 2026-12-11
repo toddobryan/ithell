@@ -22,7 +22,7 @@ use check::check;
 use path::Path;
 use problem::{OrBug, Problem, What};
 pub use problem::{ReadError, WriteError};
-pub use query::{Connection, QueryError};
+pub use query::{Connection, Query, QueryError, Response};
 
 /// Every table, and every conversion for a type the walk cannot convert,
 /// being gathered into a [`Storage`].

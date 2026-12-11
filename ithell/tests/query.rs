@@ -16,8 +16,21 @@
 //!   converts each inner error into it.
 //! - E5. The errors pinned below.
 //!
+//! And `Storage::query`, any SurrealQL through Ithell (BF, `QUERY_PLAN` box
+//! 14):
+//!
+//! - BF 1. `query` returns a builder: `.bind(…)` each value, then `.await`
+//!   it for a `Response`, and `take::<T>(index)` each statement's result.
+//! - BF 2. A bind the walk refuses is kept, the first one only, and given
+//!   back by `.await` as `QueryError::Write`, without sending anything.
+//! - BF 3. `take` reads with the walk into any `T: Facet`: a `Vec` for a
+//!   `SELECT`, an `Option` for `… FROM ONLY`, a plain value for `RETURN`. A
+//!   statement that failed is `Database` (`Refused`, BD, is box 7's).
+//! - BF 4. Generic over the connection, as `get` is.
+//! - BF 5. The future is `Send`, so an axum handler can hold it.
+//!
 //! Every row is made with raw SurrealQL, so these tests need nothing but
-//! `get` and `get_many` (`create` is box 8's).
+//! `get`, `get_many` and `query` (`create` is box 8's).
 
 use std::sync::LazyLock;
 
@@ -391,6 +404,287 @@ fn get_many_of_a_row_the_walk_cannot_read_is_a_read_error() {
             "`Course.name`: expected a string, found a number"
         ))))
     );
+}
+
+// ----- `query` -----------------------------------------------------------------
+
+/// A caller generic over the connection, as apcsp's raw stores will be.
+async fn courses_in(db: &impl Connection, department: &str) -> Result<Vec<Course>, QueryError> {
+    STORAGE
+        .query(
+            db,
+            "SELECT * FROM course WHERE department = $department ORDER BY name",
+        )
+        .bind("department", &Ref::<Department>::new(department))
+        .await?
+        .take(0)
+}
+
+/// BF 1 and 3: a bound `Ref` is written by the walk, and a `SELECT`'s rows
+/// are read into a `Vec`.
+#[gtest]
+fn query_takes_a_select_as_a_vec() {
+    let got = on_big_stack(async || {
+        let db = new_db().await;
+        courses_in(&db, "cs").await
+    });
+    expect_that!(got, ok(elements_are![eq(&csa()), eq(&csp()), eq(&web())]));
+}
+
+/// BF 3: `… FROM ONLY` is one record or none, read into an `Option`.
+#[gtest]
+fn query_takes_from_only_as_an_option() {
+    let (found, missing) = on_big_stack(async || {
+        let db = new_db().await;
+        let mut found = STORAGE
+            .query(&db, "SELECT * FROM ONLY $id")
+            .bind("id", &Ref::<Course>::new("csp"))
+            .await
+            .expect("it runs");
+        let mut missing = STORAGE
+            .query(&db, "SELECT * FROM ONLY $id")
+            .bind("id", &Ref::<Course>::new("nope"))
+            .await
+            .expect("it runs");
+        (
+            found.take::<Option<Course>>(0),
+            missing.take::<Option<Course>>(0),
+        )
+    });
+    expect_that!(found, ok(some(eq(&csp()))));
+    expect_that!(missing, ok(none()));
+}
+
+/// BF 3: what is not a record is read as what it is.
+#[gtest]
+fn query_takes_plain_values() {
+    let (names, sum) = on_big_stack(async || {
+        let db = new_db().await;
+        let mut response = STORAGE
+            .query(
+                &db,
+                "SELECT VALUE name FROM course ORDER BY name; RETURN $n + 1",
+            )
+            .bind("n", &41_i64)
+            .await
+            .expect("it runs");
+        (response.take::<Vec<String>>(0), response.take::<i64>(1))
+    });
+    expect_that!(
+        names,
+        ok(elements_are![eq("AP CSA"), eq("AP CSP"), eq("Web Design")])
+    );
+    expect_that!(sum, ok(eq(&42)));
+}
+
+/// BF 1 and 3: a bound model goes through the write walk, and comes back
+/// through the read walk unchanged.
+#[gtest]
+fn a_bound_model_round_trips() {
+    let got = on_big_stack(async || {
+        let db = new_db().await;
+        STORAGE
+            .query(&db, "RETURN $course")
+            .bind("course", &course("ai", "AI"))
+            .await?
+            .take::<Course>(0)
+    });
+    expect_that!(got, ok(eq(&course("ai", "AI"))));
+}
+
+/// BF 3: each statement is taken by its index, in any order.
+#[gtest]
+fn each_statement_is_taken_by_its_index() {
+    let (count, second, first) = on_big_stack(async || {
+        let db = new_db().await;
+        let mut response = STORAGE
+            .query(&db, "SELECT * FROM ONLY $first; SELECT * FROM ONLY $second")
+            .bind("first", &Ref::<Course>::new("csp"))
+            .bind("second", &Ref::<Course>::new("csa"))
+            .await
+            .expect("it runs");
+        let count = response.num_statements();
+        let second = response.take::<Course>(1);
+        let first = response.take::<Course>(0);
+        (count, second, first)
+    });
+    expect_that!(count, eq(2));
+    expect_that!(second, ok(eq(&csa())));
+    expect_that!(first, ok(eq(&csp())));
+}
+
+/// BF 2: the walk's refusal comes back from `.await`, with its message
+/// unchanged (E4), and the query was never sent: its `CREATE` did not run.
+#[gtest]
+fn a_refused_bind_is_a_write_error_and_nothing_is_sent() {
+    let (got, created) = on_big_stack(async || {
+        let db = new_db().await;
+        let got = STORAGE
+            .query(
+                &db,
+                "CREATE course:ai SET name = 'AI', department = department:cs; RETURN $id",
+            )
+            .bind("id", &Ref::<Course>::default())
+            .await
+            .map(|response| response.num_statements());
+        let created = STORAGE.get(&db, &Ref::<Course>::new("ai")).await;
+        (got, created)
+    });
+    expect_that!(
+        got,
+        err(is_write().and(displays_as(eq(
+            "`Ref<Course>`: a `Ref<Course>` with no key; only a model's own id may have none, \
+             before it is saved"
+        ))))
+    );
+    expect_that!(created, ok(none()));
+}
+
+/// BF 2: of two refused binds, the first is the one given back, and a bind
+/// that works after it does not clear it.
+#[gtest]
+fn the_first_refused_bind_is_the_one_given_back() {
+    let got = on_big_stack(async || {
+        let db = new_db().await;
+        STORAGE
+            .query(&db, "RETURN [$a, $b, $c]")
+            .bind("a", &Ref::<Untabled>::new("u1"))
+            .bind("b", &Ref::<Course>::default())
+            .bind("c", &Ref::<Course>::new("csp"))
+            .await
+            .map(|response| response.num_statements())
+    });
+    expect_that!(
+        got,
+        err(is_write().and(displays_as(eq(
+            "`Ref<Untabled>` refers to `Untabled`, which has no table; add one with \
+             `with_table(…)`"
+        ))))
+    );
+}
+
+/// BF 3: a statement that failed is a `Database` error from its own `take`,
+/// and the others can still be taken. `THROW` is not one of BD's refusals.
+#[gtest]
+fn a_failed_statement_is_a_database_error_from_take() {
+    let (failed, fine) = on_big_stack(async || {
+        let db = new_db().await;
+        let mut response = STORAGE
+            .query(&db, "RETURN 1; THROW 'boom'")
+            .await
+            .expect("it runs");
+        (response.take::<i64>(1), response.take::<i64>(0))
+    });
+    expect_that!(failed, err(is_database()));
+    expect_that!(fine, ok(eq(&1)));
+}
+
+/// BF 3: the read walk's refusal names the field, as `get`'s does.
+#[gtest]
+fn take_of_a_row_the_walk_cannot_read_is_a_read_error() {
+    let got = on_big_stack(async || {
+        let db = new_db_without_schema().await;
+        STORAGE
+            .query(&db, "SELECT * FROM ONLY course:bad")
+            .await?
+            .take::<Course>(0)
+    });
+    expect_that!(
+        got,
+        err(is_read().and(displays_as(eq(
+            "`Course.name`: expected a string, found a number"
+        ))))
+    );
+}
+
+/// BF 4: apcsp's connection is a `Surreal<Any>`.
+#[gtest]
+fn query_through_the_any_engine() {
+    let got = on_big_stack(async || {
+        let db = surrealdb::engine::any::connect("mem://")
+            .await
+            .expect("an in-memory database");
+        let db = prepared(db).await;
+        courses_in(&db, "cs").await
+    });
+    expect_that!(got, ok(elements_are![eq(&csa()), eq(&csp()), eq(&web())]));
+}
+
+/// BF 4: inside a transaction, `query` sees what the transaction wrote, and
+/// once it is cancelled, nothing else does.
+#[gtest]
+fn query_runs_inside_a_transaction() {
+    let (inside, after) = on_big_stack(async || {
+        let db = new_db().await;
+        let transaction = db.clone().begin().await.expect("a transaction");
+        transaction
+            .query("CREATE department:art SET name = 'Art'")
+            .query("CREATE course:paint SET name = 'Painting', department = department:art")
+            .await
+            .expect("it parses");
+        let inside = courses_in(&transaction, "art").await;
+        transaction.cancel().await.expect("cancelled");
+        let after = courses_in(&db, "art").await;
+        (inside, after)
+    });
+    expect_that!(
+        inside,
+        ok(elements_are![eq(&Course {
+            id: Ref::new("paint"),
+            name: "Painting".to_string(),
+            department: Ref::new("art"),
+        })])
+    );
+    expect_that!(after, ok(is_empty()));
+}
+
+/// BF 5: the future `.await` runs, and the `Response` it gives, are `Send`,
+/// so an axum handler can hold them across an `.await`. A compile-time
+/// check: it fails to build, not to run.
+#[gtest]
+fn the_future_and_the_response_are_send() {
+    fn is_send<T: Send>(_: &T) {}
+    on_big_stack(async || {
+        let db = new_db().await;
+        let future = STORAGE.query(&db, "RETURN 1").into_future();
+        is_send(&future);
+        let response = future.await.expect("it runs");
+        is_send(&response);
+    });
+}
+
+/// A `Query`'s `Debug` leaves its bound values out: apcsp binds password
+/// hashes (`set_password`), and a debug print or log must not show them.
+#[gtest]
+fn a_query_s_debug_leaves_out_bound_values() {
+    let printed = on_big_stack(async || {
+        let db = new_db().await;
+        let query = STORAGE
+            .query(&db, "RETURN $hash")
+            .bind("hash", &"not-for-the-logs".to_string());
+        format!("{query:?}")
+    });
+    expect_that!(printed, not(contains_substring("not-for-the-logs")));
+}
+
+/// A `Response`'s `Debug` leaves out its rows, and its errors too, since
+/// SurrealDB's messages quote values (an `ASSERT`'s "Found '…' for field"):
+/// a row read back from apcsp's `user` table holds a password hash.
+#[gtest]
+fn a_response_s_debug_leaves_out_rows_and_errors() {
+    let printed = on_big_stack(async || {
+        let db = new_db().await;
+        let response = STORAGE
+            .query(
+                &db,
+                "CREATE course:secret SET name = 'not-for-the-logs', department = department:cs; \
+                 THROW 'not-for-the-logs either'",
+            )
+            .await
+            .expect("it runs");
+        format!("{response:?}")
+    });
+    expect_that!(printed, eq("Response { statements: 2, .. }"));
 }
 
 // ----- `QueryError` ------------------------------------------------------------

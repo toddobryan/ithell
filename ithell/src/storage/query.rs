@@ -1,5 +1,8 @@
 mod connection;
+use std::borrow::Cow;
+use std::fmt::Debug;
 use std::marker::PhantomData;
+use std::pin::Pin;
 
 use cet::Ref;
 pub use connection::Connection;
@@ -10,8 +13,8 @@ use facet::Facet;
 use surrealdb_types::Value;
 
 use crate::Storage;
-use crate::storage::query::connection::sealed::{Sealed, Token};
 use crate::WriteError;
+use crate::storage::query::connection::sealed::{Sealed, Token};
 
 impl Storage {
     /// The record `id` refers to, read into a `T`, or `None` if there is
@@ -84,7 +87,11 @@ impl Storage {
 
     /// Any SurrealQL through Ithell: each bound value written by the walk,
     /// each statement's result read by it.
-    pub fn query<'a, C: Connection>(&'a self, db: &'a C, sql: impl Into<Cow<'a, str>>) -> Query<'a, C> {
+    pub fn query<'a, C: Connection>(
+        &'a self,
+        db: &'a C,
+        sql: impl Into<Cow<'a, str>>,
+    ) -> Query<'a, C> {
         Query {
             storage: self,
             inner: db.query(Token(()), sql),
@@ -96,25 +103,49 @@ impl Storage {
 
 pub struct Query<'a, C: Connection> {
     storage: &'a Storage,
-    inner: surrealdb::method::Query<'a, <C as Sealed>::Engine>,  // from db.query(Token(()), sql)
-    error: Option<WriteError>,          // the first bind the walk refused
-    _connection: PhantomData<&'a C>,    // C appears only inside Engine
+    inner: surrealdb::method::Query<'a, <C as Sealed>::Engine>, // from db.query(Token(()), sql)
+    error: Option<WriteError>,                                  // the first bind the walk refused
+    _connection: PhantomData<&'a C>,                            // C appears only inside Engine
 }
 
-impl<'a, C: Connection> Query<'a, C> {
-    pub fn bind<T: Facet<'static>>(self, name: &str, value: &T) -> Self {
-        
-        let new_inner: R = self.inner.bind((name, self.storage.to_value(value))) {
-        
-        };
+impl<C: Connection> Debug for Query<'_, C> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Query")
+            .field("error", &self.error)
+            .finish_non_exhaustive()
+    }
+}
 
-
+impl<C: Connection> Query<'_, C> {
+    pub fn bind<T: Facet<'static>>(mut self, name: &str, value: &T) -> Self {
+        match self.storage.to_value(value) {
+            Ok(v) => {
+                self.inner = self.inner.bind((name, v));
+            }
+            Err(e) => {
+                self.error.get_or_insert(e);
+            }
+        }
+        self
     }
 }
 
 impl<'a, C: Connection> IntoFuture for Query<'a, C> {
     type Output = Result<Response<'a>, QueryError>;
     type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send + 'a>>;
+
+    fn into_future(self) -> Self::IntoFuture {
+        Box::pin(async move {
+            if let Some(error) = self.error {
+                return Err(error.into());
+            }
+            let inner = self.inner.await?;
+            Ok(Response {
+                storage: self.storage,
+                inner,
+            })
+        })
+    }
 }
 
 pub struct Response<'a> {
@@ -122,7 +153,20 @@ pub struct Response<'a> {
     inner: surrealdb::IndexedResults,
 }
 
+impl Debug for Response<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Response")
+            .field("statements", &self.inner.num_statements())
+            .finish_non_exhaustive()
+    }
+}
+
 impl Response<'_> {
-    pub fn take<T: Facet<'static>>(&mut self, index: usize) -> Result<T, QueryError>;
-    pub fn num_statements(&self) -> usize;
+    pub fn take<T: Facet<'static>>(&mut self, index: usize) -> Result<T, QueryError> {
+        Ok(self.storage.from_value(self.inner.take::<Value>(index)?)?)
+    }
+
+    pub fn num_statements(&self) -> usize {
+        self.inner.num_statements()
+    }
 }

@@ -2,9 +2,9 @@
 
 **Status: 2026-12-10 (night). Part 1 done (boxes 1 to 5: `get`,
 `get_many`, `QueryError`, `Connection`). Box 6 done (refusals probed;
-`Refused` decided as BD and BE). Box 13 jumped ahead: `query`'s API
-proposed as BF, not yet answered, and Todd's first lines of it in
-`query.rs` do not compile yet (pushed as work in progress). Box 7 (tests
+`Refused` decided as BD and BE). Boxes 13 and 14 jumped ahead
+and are DONE (2026-12-11): `query` decided as BF, Todd's runtime, Claude's
+12 tests, `just ci` green. Box 7 (tests
 for `create`, `relate`, `Refused`) is Claude's next; apcsp's checkpoint
 stores are under way (`GeneralStore` done, `RoleStore` in progress).** This is `ITHELL_PLAN.md` box 9,
 split into boxes of its own, as boxes 5, 7 and 8 were. Its decisions are
@@ -157,7 +157,7 @@ move onto `create`, and the fixtures' resolver onto `create` and
 - [ ] **12.** (Claude, then Todd) **`update` and `delete`:** tests, then
   the runtime.
 
-- [ ] **13.** (Claude) **Propose `query`,** any SurrealQL through Ithell
+- [x] **13.** (Claude) **Propose `query`,** (DONE 2026-12-11: BF, decided as proposed) any SurrealQL through Ithell
   (I, AX): `storage.query(&db, "…").bind("name", &value)`, each value
   bound through the walk, and each statement's result read as any `T:
   Facet`. To decide: where a bind that the walk refuses surfaces (at
@@ -172,7 +172,10 @@ move onto `create`, and the fixtures' resolver onto `create` and
   as possible calls of their own (apcsp's A rider; decision H there, on
   projections, is weighed then).
 
-- [ ] **14.** (Claude, then Todd) **`query`:** tests, then the runtime.
+- [x] **14.** (Claude, then Todd) **`query`:** tests, then the runtime.
+  (2026-12-11: Todd's runtime written first, then Claude's 12 tests in
+  `tests/query.rs`; all 31 there pass; `Query` and `Response`
+  re-exported, and their `Debug` prints no values. `just ci` green, 359 tests.)
 
 **Checkpoint:** `just ci` green; commit. apcsp's boxes 9 and 10 can
 finish: `update_question`, `update_assignment`, and every raw store on

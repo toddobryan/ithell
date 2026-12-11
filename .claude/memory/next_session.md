@@ -1,10 +1,21 @@
 ---
 name: next-session
-description: "HANDOFF 2026-12-10 NIGHT (top section): BF (query API) proposed, unanswered; WIP pushed non-compiling; next Claude box 7 tests. Earlier 2026-12-10: get/get_many decided (BB) + tests/query.rs written (red until Todd's runtime); #[facet(default)] read (has_default), with cet K; defaults SETTLED at home (cet L); BA built + pushed, Todd to review; apcsp move on apcsp branch `ithell`"
+description: "2026-12-11 (top): `query` DONE (BF, boxes 13-14, ci green, pushed); next box 7 tests. HANDOFF 2026-12-10 NIGHT below: WIP pushed non-compiling; next Claude box 7 tests. Earlier 2026-12-10: get/get_many decided (BB) + tests/query.rs written (red until Todd's runtime); #[facet(default)] read (has_default), with cet K; defaults SETTLED at home (cet L); BA built + pushed, Todd to review; apcsp move on apcsp branch `ithell`"
 metadata:
   type: project
 ---
-## ▶ HANDOFF 2026-12-10 (night) -> next session: pick up here
+## ▶ 2026-12-11 (school): `query` DONE (QUERY_PLAN boxes 13-14)
+
+BF decided as proposed; Todd wrote the runtime (`Query`/`Response`,
+re-exported; hand-written `Debug` printing no values: SurrealDB errors
+quote values, rows may hold password hashes). Claude's 12 tests in
+`tests/query.rs`; `just ci` green (359), committed + pushed. Dropped
+(Todd): a `Stored<S, T>` SurrealValue wrapper to use the plain SDK (orphan
+rule + static methods + infallible `into_value` + loses BD's `Refused`).
+NEXT for Claude: box 7 (create/relate/Refused tests). apcsp `role.rs` can
+now move its raw queries to `STORAGE.query`.
+
+## HANDOFF 2026-12-10 (night) -> next session
 
 Pushed WITH WORK IN PROGRESS that does not compile, by Todd's ask
 ("commit and push everything"), `--no-verify` (fmt hook can't parse it):
@@ -12,8 +23,9 @@ Pushed WITH WORK IN PROGRESS that does not compile, by Todd's ask
   jumped ahead). Claude proposed its API as **BF** (ITHELL_DECISIONS):
   `query` is a plain fn returning a builder `Query<'a, C: Connection>`
   (`bind(name, &T)` holds the first WriteError till `.await`; IntoFuture
-  = boxed Send future; `Response::take::<T: Facet>(index)`). Todd has NOT
-  answered BF 1-5: ask first, then Claude writes box 14's tests.
+  = boxed Send future; `Response::take::<T: Facet>(index)`). BF DECIDED
+  as proposed 2026-12-11 (Todd writing it); Claude writes box 14's tests
+  next (ask first).
 - apcsp `storage/src/stores/general.rs`: DONE by Todd: blanket
   `impl<C: ithell::Connection> GeneralStore for C`, bodies =
   `STORAGE.get/get_many(self, …)` (Claude explained: one impl, not one
@@ -31,7 +43,7 @@ field names, "in field X (renamed to Y in the table)"; Ithell's message
 with SurrealDB's error as `source()`), BE (the 8 messages, table in
 ITHELL_DECISIONS; create/relate need only `T: Facet<'static>`).
 NEXT for Claude: QUERY_PLAN box 7 (tests for create/relate/Refused,
-pinning BE's messages), and BF's tests once Todd answers.
+pinning BE's messages), and BF's tests (BF decided 2026-12-11).
 
 
 ## ▶ 2026-12-10 (home, later): box 7 tests WRITTEN, Todd's runtime next

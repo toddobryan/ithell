@@ -3,7 +3,7 @@ Memory for the `ithell` repo, created 2026-12-05. The how-Todd-works notes were 
 **Index rule: one line per entry, under ~200 chars. Detail goes in the topic file, never here.**
 
 ## Start here / how Todd works
-- [**START HERE: next session**](next_session.md) — 2026-12-10: `#[facet(default)]` read (has_default, cet K), defaults SETTLED at home (cet L); BA pushed; 2026-12-10 NIGHT HANDOFF at top: part 1 done, BD/BE decided, BF (query API) proposed + unanswered, WIP pushed non-compiling
+- [**START HERE: next session**](next_session.md) — 2026-12-10: `#[facet(default)]` read (has_default, cet K), defaults SETTLED at home (cet L); BA pushed; 2026-12-10 NIGHT HANDOFF at top: part 1 done, BD/BE decided, 2026-12-11: `query` DONE (BF, boxes 13-14), next box 7, WIP pushed non-compiling
 - [SurrealDB 4.0.2: DONE](surrealdb_4_upgrade.md) — ithell committed 39eca77, apcsp 2026-12-05; findings unchanged; apcsp leftovers (session-store patch) in apcsp memory
 - [User role](user_role.md) — Todd writes core library code; I write tests, plans, memory, investigate; he edits the same files concurrently — re-read first
 - [Todd owns the runtime](feedback_todd_owns_the_runtime.md) — plans give what, why, traps; no finished code unless he asks; tests ahead: NO implementation; docs + dev-facing messages are MINE

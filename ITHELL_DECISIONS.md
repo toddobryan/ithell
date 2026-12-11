@@ -1502,9 +1502,9 @@ proposed, 4 and 5 as below), for QUERY_PLAN box 6.**
    decided for `get`: a type with no table is the walk's `Write` error,
    and no caller names `S`.
 
-**BF. `Storage::query`, any SurrealQL through Ithell. PROPOSED (Claude,
-2026-12-10, at Todd's ask while he began writing it), for QUERY_PLAN
-box 13. Todd stopped for the night before answering.**
+**BF. `Storage::query`, any SurrealQL through Ithell. DECIDED (Todd,
+2026-12-11, as proposed; Claude proposed it 2026-12-10 while Todd began
+writing it), for QUERY_PLAN box 13.**
 
 ```rust
 impl Storage {
