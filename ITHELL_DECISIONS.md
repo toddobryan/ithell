@@ -1417,8 +1417,8 @@ the `.await`**, so today `get`'s `?` would make each a `Database` error.
 | 4 | wrong type | `Validation(InvalidRequest)` | ``Couldn't coerce value for field `age` of `person:…`: Expected `none \| int` but found `'x'` `` |
 | 5 | wrong type, nested object | `Validation(InvalidRequest)` | the same shape, naming the top-level field (`data`) |
 | 6 | required field missing | `Validation(InvalidRequest)` | the same shape, ``found `NONE` `` |
-| 7 | `UNIQUE`, one column | `AlreadyExists(Index { name, value, record })` | ``Database index `uq_person_username` already contains 'ada', with record `person:ada` `` |
-| 8 | `UNIQUE`, two columns | `AlreadyExists(Index { … })`, `value: "['1', '2']"` | the same shape |
+| 7 | `UNIQUE`, one column | `Internal` (CORRECTED 2026-12-12: not `AlreadyExists(Index …)`; SDK 4.0.2 has no `Index` variant) | ``Database index `uq_person_username` already contains 'ada', with record `person:ada` `` |
+| 8 | `UNIQUE`, two columns | `Internal` (CORRECTED, as row 7) | ``Database index `uq_pair_a_b` already contains ['1', '2'], with record `pair:p1` `` |
 | 9 | record id taken | `AlreadyExists(Record { id })` | ``Database record `person:ada` already exists`` |
 | 10 | `ENFORCED` edge, an end missing | `NotFound(Record { id })` | `The record 'person:nobody' does not exist` (which end is not said) |
 | 11 | `ON DELETE REJECT` | `Internal` | ``Cannot delete `person:ada` as it is referenced by `pet:rex` with an ON DELETE REJECT clause`` |
@@ -1430,12 +1430,19 @@ field keeps its stored value (so `update` can simply not send
 `created_at`); `UPDATE ONLY` on a missing record succeeds with `NONE` and
 creates nothing; `DELETE` of a missing record succeeds with `[]`.
 
-So the `UNIQUE` index, a taken record id and an `ENFORCED` edge's missing
-end come back **structured**: the index's name, the clashing value and
-the record that holds it, with no text to parse. An `ASSERT`, a
-`READONLY` field and `ON DELETE REJECT` are `Internal`, and name the
-field (or the records) only in the message, in backticks, in a fixed
-sentence.
+So a taken record id and an `ENFORCED` edge's missing end come back
+**structured** (`AlreadyExists(Some(Record { id }))`,
+`NotFound(Some(Record { id }))`), with no text to parse. A `UNIQUE`
+index, an `ASSERT`, a `READONLY` field and `ON DELETE REJECT` are
+`Internal`, and name the index or field (or the records) only in the
+message, in backticks, in a fixed sentence.
+
+(CORRECTED 2026-12-12, re-probed on msa2 for box 9: this paragraph and
+rows 7 and 8 first said the `UNIQUE` index came back structured, as
+`AlreadyExists(Index { name, value, record })`. In SDK 4.0.2 it is
+`Internal` text; `AlreadyExistsError` has no `Index` variant. So BD's
+`Unique` is parsed from the message, like rows 1, 11 and 12, and BD 3's
+"text that does not match stays `Database`" covers it too.)
 
 **BD. `QueryError::Refused`. DECIDED (Todd, 2026-12-10: 1 to 3 as
 proposed, 4 and 5 as below), for QUERY_PLAN box 6.**
