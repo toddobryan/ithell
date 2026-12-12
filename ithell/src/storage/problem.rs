@@ -72,6 +72,9 @@ pub(crate) enum What {
     },
     /// `Query::bind_table` of a model with no table; the path is the model.
     NoTableToBind,
+    /// `Storage::relate` of a model whose table is not an edge; the path is
+    /// the model.
+    NotRelation,
 
     // ----- Found reading
     WrongKind {
@@ -217,6 +220,11 @@ impl fmt::Display for Problem {
             What::NoTableToBind => write!(
                 f,
                 "`{path}` has no table to bind; add one with `with_table(…)`"
+            ),
+            What::NotRelation => write!(
+                f,
+                "`{path}`'s table is not a relation, so it cannot be related; create it with \
+                 `create`, or declare it with `relations!`"
             ),
             What::WrongKind { expected, found } => {
                 write!(f, "`{path}`: expected {expected}, found {found}")

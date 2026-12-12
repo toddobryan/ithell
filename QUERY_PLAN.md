@@ -133,15 +133,26 @@ apcsp's box 12.
   field as the TABLE does (`with_assert("label", …)` for Rust's
   `nickname`), and Ithell already asserts every `String` non-empty.
 
-- [ ] **8.** (Todd) **Leaving the `computed` fields out.** `to_value`
+- [x] **8.** (Todd) **Leaving the `computed` fields out.** `to_value`
   already leaves out a new model's keyless id (B), but it still writes
   `computed` fields; `create` and `update` must not send them, which is
   H's trap 1. How the walk is told (a second entry point, a flag, H's
-  sketch of `m.without_computed()`) is Todd's.
+  sketch of `m.without_computed()`) is Todd's. (DONE 2026-12-12: neither;
+  `to_value` keeps meaning the whole model, which `bind` relies on, and
+  the private `remove_computed_fields` takes the computed fields' keys
+  out of its object afterwards, for `create`, `relate` and later
+  `update`.)
 
 - [ ] **9.** (Todd) **`QueryError::Refused`,** from box 6's decision.
 
-- [ ] **10.** (Todd) **`Storage::create` and `Storage::relate`.**
+- [x] **10.** (Todd) **`Storage::create` and `Storage::relate`.**
+  (DONE 2026-12-12, Todd coached by Claude: `CREATE ONLY
+  type::table($table) CONTENT $content`, and `INSERT RELATION INTO $table
+  $content` with a BARE `$table`, since `INTO type::table(…)` is a parse
+  error (BG's table); one `table_entry` lookup gives the name and the
+  fields; `relate` of a table that is not an edge is `Write`
+  (`NotRelation`). Their 7 tests that need no `Refused` pass; the rest of
+  `tests/write.rs` waits for box 9.)
 
 **Checkpoint:** `just ci` green; commit. apcsp's `create_user` (its
 three writes in one transaction, and "already exists" finally firing,

@@ -17,8 +17,104 @@ use super::problem::{Problem, What};
 use crate::Storage;
 use crate::WriteError;
 use crate::storage::query::connection::sealed::{Sealed, Token};
+use crate::table::TableEntry;
 
 impl Storage {
+    /// Saves a new record of `T` in `T`'s table, and gives it back as the
+    /// database stored it.
+    ///
+    /// A new model's id has no key ([`Ref::default()`]), and the database
+    /// makes one; a key given is kept. The `cet_storage::computed` fields
+    /// are not sent, since the database sets them, and the model given back
+    /// has the values it set (`ITHELL_DECISIONS.md` H). `db` is as for
+    /// [`get`](Self::get), so several creates can share a transaction.
+    ///
+    /// # Errors
+    ///
+    /// - [`QueryError::Write`] if `T` has no table in this `Storage`, or
+    ///   holds a `Ref` with no key anywhere but its own id.
+    /// - `QueryError::Refused` if the database refuses what was sent: a
+    ///   taken id, a `UNIQUE` value someone else has, or an assertion it
+    ///   fails (`QUERY_PLAN.md` box 9).
+    /// - [`QueryError::Read`] if what the database stored cannot be read
+    ///   back into a `T`.
+    /// - [`QueryError::Database`] if SurrealDB could not run the query.
+    pub async fn create<T: Facet<'static>>(
+        &self,
+        db: &impl Connection,
+        model: &T,
+    ) -> Result<T, QueryError> {
+        let sql = "CREATE ONLY type::table($table) CONTENT $content";
+        let path = Path::new(T::SHAPE);
+        let entry: &TableEntry = self.table_entry::<T>()?;
+
+        let mut content = self.to_value(model)?;
+        Self::remove_computed_fields(&path, entry, &mut content)?;
+
+        let mut response = db
+            .query(Token(()), sql)
+            .bind(("table", entry.name.clone()))
+            .bind(("content", content))
+            .await?;
+        let value = response.take::<Value>(0)?;
+        Ok(self.from_value::<T>(value)?)
+    }
+
+    /// Saves a new edge of `T`, an edge table's model, and gives it back as
+    /// the database stored it.
+    ///
+    /// The edge goes from the record in `T`'s field stored as `in` to the
+    /// one in its field stored as `out` (apcsp renames its ends to those
+    /// names). Its id, and its `cet_storage::computed` fields, are as for
+    /// [`create`](Self::create), which an edge table refuses. `db` is as
+    /// for [`get`](Self::get).
+    ///
+    /// # Errors
+    ///
+    /// - [`QueryError::Write`] if `T` has no table in this `Storage`, or its
+    ///   table is not a relation, or `T` holds a `Ref` with no key anywhere
+    ///   but its own id.
+    /// - `QueryError::Refused` if the database refuses what was sent: for
+    ///   an `ENFORCED` edge, an end that is not a record that exists; or as
+    ///   for `create` (`QUERY_PLAN.md` box 9).
+    /// - [`QueryError::Read`] if what the database stored cannot be read
+    ///   back into a `T`.
+    /// - [`QueryError::Database`] if SurrealDB could not run the query.
+    pub async fn relate<T: Facet<'static>>(
+        &self,
+        db: &impl Connection,
+        model: &T,
+    ) -> Result<T, QueryError> {
+        let path = Path::new(T::SHAPE);
+        let entry: &TableEntry = self.table_entry::<T>()?;
+        if entry.relation.is_none() {
+            return Err(WriteError(Problem::new(&path, What::NotRelation)).into());
+        }
+
+        let sql = "INSERT RELATION INTO $table $content";
+
+        let mut content = self.to_value(model)?;
+        Self::remove_computed_fields(&path, entry, &mut content)?;
+
+        let mut response = db
+            .query(Token(()), sql)
+            .bind(("table", entry.name.clone()))
+            .bind(("content", content))
+            .await?;
+        // `INSERT` gives an array, even of one, and has no `ONLY`.
+        let value = response
+            .take::<Vec<Value>>(0)?
+            .into_iter()
+            .next()
+            .ok_or_else(|| {
+                WriteError(Problem::new(
+                    &path,
+                    What::Bug("`INSERT RELATION` of one edge gave back none".to_string()),
+                ))
+            })?;
+        Ok(self.from_value::<T>(value)?)
+    }
+
     /// The record `id` refers to, read into a `T`, or `None` if there is
     /// no such record.
     ///
@@ -100,6 +196,44 @@ impl Storage {
             error: None,
             _connection: PhantomData,
         }
+    }
+
+    fn remove_computed_fields(
+        path: &Path,
+        table_entry: &TableEntry,
+        value: &mut Value,
+    ) -> Result<(), QueryError> {
+        let Value::Object(object) = value else {
+            return Err(WriteError(Problem::new(
+                path,
+                // Not the value itself: it may hold what must not be
+                // logged, a password hash say.
+                What::Bug(
+                    "a table's model was written as something other than an object".to_string(),
+                ),
+            ))
+            .into());
+        };
+
+        for field in &table_entry.fields {
+            if field.storage.computed {
+                object.remove(field.field.effective_name());
+            }
+        }
+        Ok(())
+    }
+
+    fn table_entry<T: Facet<'static>>(&self) -> Result<&TableEntry, QueryError> {
+        // One lookup gives both the table's name and its fields.
+        self.tables
+            .get(&T::SHAPE.id)
+            .ok_or_else(|| {
+                WriteError(Problem::new(
+                    &Path::new(T::SHAPE),
+                    What::NoTable { target: T::SHAPE },
+                ))
+            })
+            .map_err(Into::into)
     }
 }
 

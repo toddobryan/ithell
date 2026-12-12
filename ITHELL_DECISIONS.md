@@ -1568,6 +1568,7 @@ bind table names instead of spelling them: `Query::bind` needs a sized
 | `FROM type::table($t)`, also `FROM ONLY … LIMIT 1` and `UPDATE` | yes; `EXPLAIN` gives the same `IndexScan` as a spelled name |
 | bare `FROM $t` | **no, and silently:** the string is a value, so the result is `[]` |
 | a graph traversal, `<-type::table($e)<-` | no: a parse error |
+| `INSERT [RELATION] INTO $t` (found writing `relate`, same day) | **yes, bare**: the string is the table's name; `INTO type::table($t)` is a parse error |
 
 So apcsp binds every `FROM`/`UPDATE` table and leaves traversal names
 spelled (its option F1); `format!` was refused because the queries'
