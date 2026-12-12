@@ -107,6 +107,6 @@ pub use ithell_macros::{relations, storage, tables};
 pub use linked::{HasTable, Tables};
 pub use storage::{
     Connection, FieldName, Query, QueryError, ReadError, Refusal, Response, Storage, StorageSpec,
-    WriteError,
+    Transaction, WriteError,
 };
 pub use table::{OnDelete, Table, TableSpec};

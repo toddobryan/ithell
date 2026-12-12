@@ -1650,6 +1650,117 @@ these are what building it added.
    `index_name` and `stored_column` serve both `DEFINE INDEX` and
    `Refused`, so the two cannot drift.
 
+**BJ. `model_row!`: a new model from only the fields a caller sends.
+PROPOSED (Todd raised it 2026-12-12; not decided), for QUERY_PLAN box
+10a.** Decision H creates the model itself, so a caller writes its id
+(`Ref::default()`) and a placeholder for each computed field (H trap 1),
+and Rust has neither named arguments nor anonymous structs. Todd's
+sketch:
+
+```rust
+let user = model_row!(User {
+    username: username.to_string(),
+    name: None,
+    email: Email::new(email)?,
+    is_active: true,
+    must_change_password: false,
+    last_login: None,
+});
+```
+
+A macro at the call site sees only these tokens, never `struct User`, so
+which fields to fill must come from elsewhere. Two ways:
+
+1. **A runtime walk (Todd's).** The macro expands to a generic call with
+   `T: Facet<'static>` that builds the model in facet's `Partial`, as the
+   read walk already does: each field given is set, the id and every
+   `computed` field set to default (`set_nth_field_to_default`, as
+   `read.rs` uses). A `macro_rules!` is enough; no derive, no second type,
+   H untouched. Its costs:
+   - **A forgotten field is a runtime error, not a compile error.** It is
+     a programmer's mistake, so probably a panic naming the field, which
+     the first test through that call finds.
+   - **Each value's type must come from the field,** or `None` cannot be
+     inferred and `2026` is an `i32` where the field is a `u32` (a
+     runtime shape mismatch). The macro can borrow the field's type with
+     a projection, e.g. `typed(|m: &User| &m.name, None)` where `fn
+     typed<M, F>(_: fn(&M) -> &F, value: F) -> F`. That also makes a
+     misspelled field a compile error. So names and types are checked at
+     compile time; only completeness waits for run time.
+2. **A derive on the model** that generates a hidden struct of the sent
+   fields and `From` into the model, the macro expanding to that struct's
+   literal: completeness is a compile error too. Its costs: a second type
+   underneath (generated, never written, so not H's 44 hand-written
+   `…ForCreate`s), and models depending on `ithell-macros` for the derive.
+
+Open with either: whether `Option` fields left out become `None` (shorter,
+but a forgotten `name` compiles); and the name (`model_row!`, `table_row!`,
+`new_model!`). Edges such as `HasRole` (`id` only) use it the same way.
+
+**BK. `Storage::in_transaction`. DECIDED (Todd, 2026-12-12: 2 to 6 as
+recommended, and 2 made exact: joined, it neither commits nor cancels),
+for QUERY_PLAN box 10b.**
+apcsp's `create_user` makes three records that must be kept or lost
+together. Beginning a transaction is `Surreal::begin(self)`, which Ithell's
+`Connection` does not offer, so apcsp first split `create_user` into a
+trait on `Surreal<C>` alone (A1), naming SurrealDB's types again. Todd: Ithell
+should wrap SurrealDB so a caller never deals with it directly, so the
+transaction is Ithell's to give.
+
+```rust
+impl Storage {
+    pub async fn in_transaction<C, T, E>(
+        &self,
+        db: &C,
+        work: impl AsyncFnOnce(&Transaction<…>) -> Result<T, E>,
+    ) -> Result<T, E>
+    where
+        C: Connection,
+        E: From<QueryError>;
+}
+
+// apcsp's create_user, back in `UserStore` for any `C: Connection`:
+STORAGE.in_transaction(self, async |tx| {
+    let user = STORAGE.create(tx, &user).await?;
+    STORAGE.create(tx, &credentials).await?;
+    Ok(user)
+}).await
+```
+
+1. **It begins, runs `work`, commits on `Ok` and cancels on `Err`.** The
+   caller never holds the transaction, so it cannot forget to commit (the
+   trap of handing a caller `&Transaction`: SurrealDB's `#[must_use]`
+   does not fire once the value is borrowed, and an uncommitted
+   transaction is rolled back when dropped, so the call would return `Ok`
+   for writes that were never kept). A panic in `work` drops the
+   transaction, which SDK 4.0.2 rolls back.
+2. **On a transaction, it joins.** SurrealDB does not nest transactions,
+   so `in_transaction` on one runs `work` inside it and **neither commits
+   nor cancels** (Todd): on `Ok` and on `Err` alike it returns `work`'s
+   result, and whoever began the transaction commits or cancels it, which
+   for an outer `in_transaction` happens when `work`'s `Err` reaches it. A store method that
+   uses `in_transaction` then works on any `Connection`: on a `Surreal` it
+   is its own transaction; inside someone else's (create a user, then
+   enroll them) it joins. The cost, for the docs: joined, an error cannot
+   undo only `work`'s writes; it returns to the outer `work`, and if that
+   catches it and returns `Ok`, the outer commit keeps them. (The
+   alternative, `in_transaction` only on a `Surreal`, brings back A1.)
+3. **The error is the caller's: `E: From<QueryError>`.**
+   A failed begin or commit is `QueryError::Database`, turned into `E`;
+   `anyhow::Error` qualifies, so apcsp's `?` is unchanged. A commit can
+   fail (a transaction conflict), and that is the call's error.
+4. **If the cancel after `work`'s error fails, `work`'s error is
+   returned:** it is the one the caller needs, and the
+   transaction, dropped, is rolled back anyway.
+5. **What `work` receives: Ithell's own `Transaction`,** a
+   type that implements `Connection` and nothing else, rather than
+   SurrealDB's `surrealdb::method::Transaction`. Then nothing in the call
+   names SurrealDB, which is the point of BK. Calling `in_transaction` on
+   it joins (2). SurrealDB's own `Transaction` keeps its `Connection` impl
+   (`tests/write.rs` begins one directly), and joins too.
+6. **`work` is an async closure (`AsyncFnOnce`),** stable since Rust 1.85,
+   which is what lets it borrow the transaction it is given.
+
 ## The macros' names, revisited
 
 **BA. `storage!` names the set, and `tables!` and `relations!` declare

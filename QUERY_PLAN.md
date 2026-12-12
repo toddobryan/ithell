@@ -162,6 +162,32 @@ apcsp's box 12.
   (`NotRelation`). Their 7 tests that need no `Refused` pass; the rest of
   `tests/write.rs` waits for box 9.)
 
+- [ ] **10a.** (Todd decides BJ, then build) **`model_row!`: a new model
+  without writing its id or computed fields.** Raised by Todd 2026-12-12
+  while moving apcsp's `create_sysadmin`, which must write `id:
+  Ref::default()` and two `DateTime::default()` placeholders. AFTER
+  apcsp's user stores are done (Todd); before `create_question` and
+  `create_assignment` move, where it pays off. See BJ (proposed).
+
+- [x] **10b.** (BK DECIDED 2026-12-12; Claude the tests; Todd the runtime,
+  coached) **`Storage::in_transaction`:** begin, run an async closure,
+  commit on `Ok`, cancel on `Err`; on a transaction, join it. Raised by
+  Todd 2026-12-12 while moving apcsp's `create_user`, whose three writes
+  must be kept or lost together; it replaces apcsp's `UserCreateStore`
+  (a trait on `Surreal<C>` alone), so `create_user` goes back into
+  `UserStore` for any `Connection`. Tests: commits on `Ok`; keeps nothing
+  on `Err` or on a panic; gives back `work`'s error unchanged; a failed
+  commit is the call's error (if a test can cause one: a conflict in
+  `mem://` may not be reachable); joined, the outer commit keeps and the outer
+  cancel drops the inner writes; nested `in_transaction` joins. BEFORE
+  apcsp's `create_user` continues. See BK. (DONE 2026-12-12, Todd
+  coached by Claude: Ithell's `Transaction<'a, E>` borrows SurrealDB's;
+  `Sealed::in_transaction` takes a `Token` and is implemented three ways,
+  only `Surreal`'s beginning, committing and cancelling; a failed cancel
+  is ignored so `work`'s error comes back (BK 4). `tests/transaction.rs`
+  9/9 (no commit-failure test: not reachable in `mem://`); `just ci` green
+  at 398.)
+
 **Checkpoint:** `just ci` green; commit. apcsp's `create_user` (its
 three writes in one transaction, and "already exists" finally firing,
 since its old code matched index names that never existed),

@@ -7,7 +7,7 @@ mod refused;
 mod response;
 
 pub use builder::Query;
-pub use connection::Connection;
+pub use connection::{Connection, Transaction};
 pub use error::QueryError;
 pub use refusal::{FieldName, Refusal};
 pub use response::Response;

@@ -8,11 +8,12 @@ use surrealdb_types::Value;
 use super::connection::sealed::Token;
 use super::refused::SentEdge;
 use super::{Connection, Query, QueryError};
-use crate::Storage;
 use crate::WriteError;
 use crate::storage::path::Path;
 use crate::storage::problem::{Problem, What};
+use crate::storage::query::connection::sealed::Sealed;
 use crate::table::TableEntry;
+use crate::{Storage, Transaction};
 
 impl Storage {
     /// Saves a new record of `T` in `T`'s table, and gives it back as the
@@ -56,6 +57,57 @@ impl Storage {
             .take::<Value>(0)
             .map_err(|error| self.refused(error, None))?;
         Ok(self.from_value::<T>(value)?)
+    }
+
+    /// Runs `work` in a transaction, so its writes are kept or lost together
+    /// (`ITHELL_DECISIONS.md` BK).
+    ///
+    /// ```text
+    /// let user = STORAGE
+    ///     .in_transaction(&db, async |tx| {
+    ///         let user = STORAGE.create(tx, &user).await?;
+    ///         STORAGE.create(tx, &credentials_for(&user)).await?;
+    ///         Ok::<_, anyhow::Error>(user)
+    ///     })
+    ///     .await?;
+    /// ```
+    ///
+    /// On a [`Surreal`](surrealdb::Surreal), it begins a transaction and
+    /// hands `work` a [`Transaction`] to make its calls with. If `work`
+    /// returns `Ok`, the transaction is committed and `work`'s value given
+    /// back; if `Err`, it is cancelled and `work`'s error given back,
+    /// unchanged. A panic in `work` drops the transaction, which SurrealDB
+    /// rolls back. Nothing is ever left uncommitted by mistake, since the
+    /// caller never holds the transaction itself.
+    ///
+    /// On a transaction (a [`Transaction`], or one begun with SurrealDB's
+    /// own `begin`), it **joins**: `work` runs inside it, and nothing is
+    /// committed or cancelled, on `Ok` or `Err`, since SurrealDB cannot
+    /// nest transactions. Whoever began it decides. So a function that
+    /// makes its own transaction can also be called inside someone else's.
+    /// Joined, an `Err` undoes nothing by itself: it must reach whoever
+    /// began the transaction, and if an outer `work` catches it and returns
+    /// `Ok`, the outer commit keeps the inner writes.
+    ///
+    /// `work`'s error type is the caller's, `E`, so `work` can use `?` on
+    /// any of Ithell's calls (anything with a `From<QueryError>` will do,
+    /// `anyhow::Error` included).
+    ///
+    /// # Errors
+    ///
+    /// - `work`'s own error, unchanged, which also cancels the transaction
+    ///   if this call began it. If that cancel fails, `work`'s error is
+    ///   still the one given back, and the dropped transaction is rolled
+    ///   back anyway.
+    /// - [`QueryError::Database`], as an `E`, if SurrealDB could not begin
+    ///   or commit the transaction: a commit can fail when another
+    ///   transaction wrote the same records first.
+    pub async fn in_transaction<T, E: From<QueryError>, C: Connection>(
+        &self,
+        db: &C,
+        work: impl AsyncFnOnce(&Transaction<'_, <C as Sealed>::Engine>) -> Result<T, E>,
+    ) -> Result<T, E> {
+        db.in_transaction(Token(()), work).await
     }
 
     /// Saves a new edge of `T`, an edge table's model, and gives it back as
