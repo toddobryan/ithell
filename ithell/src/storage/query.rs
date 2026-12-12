@@ -12,6 +12,8 @@ pub use error::QueryError;
 use facet::Facet;
 use surrealdb_types::Value;
 
+use super::path::Path;
+use super::problem::{Problem, What};
 use crate::Storage;
 use crate::WriteError;
 use crate::storage::query::connection::sealed::{Sealed, Token};
@@ -127,6 +129,37 @@ impl<C: Connection> Query<'_, C> {
             }
         }
         self
+    }
+
+    /// Binds `$<name>` to `<name>`, the name of `M`'s table, so the
+    /// SurrealQL can read it as `type::table($<name>)` (decision BH):
+    ///
+    /// ```text
+    /// STORAGE
+    ///     .query(&db, "SELECT VALUE out FROM type::table($has_role) WHERE in = $user")
+    ///     .bind_table::<HasRole>()
+    ///     .bind("user", &user_id)
+    /// ```
+    ///
+    /// A table given a name of its own (`with_name`) is bound under that
+    /// name. Never write a bare `FROM $<name>`: SurrealDB reads the string
+    /// as a value, not a table, and finds nothing, without an error.
+    ///
+    /// If `M` has no table in the `Storage`, the bind is refused as
+    /// [`bind`](Self::bind)'s are: the first refusal is kept, and `.await`
+    /// gives it back as [`QueryError::Write`] without sending anything.
+    pub fn bind_table<M: Facet<'static>>(mut self) -> Self {
+        // Copied out, so the name borrows from the `Storage`, not `self`,
+        // and `self` can still be moved into `bind`.
+        let storage = self.storage;
+        let path = Path::new(M::SHAPE);
+        if let Ok(name) = storage.table_name(M::SHAPE, &path) {
+            self.bind(name, &name.to_string())
+        } else {
+            self.error
+                .get_or_insert(WriteError(Problem::new(&path, What::NoTableToBind)));
+            self
+        }
     }
 }
 

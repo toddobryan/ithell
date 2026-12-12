@@ -70,6 +70,8 @@ pub(crate) enum What {
     NoKey {
         ty: &'static Shape,
     },
+    /// `Query::bind_table` of a model with no table; the path is the model.
+    NoTableToBind,
 
     // ----- Found reading
     WrongKind {
@@ -211,6 +213,10 @@ impl fmt::Display for Problem {
                 f,
                 "`{path}`: a `{ty}` with no key; only a model's own id may have none, before it \
                  is saved"
+            ),
+            What::NoTableToBind => write!(
+                f,
+                "`{path}` has no table to bind; add one with `with_table(…)`"
             ),
             What::WrongKind { expected, found } => {
                 write!(f, "`{path}`: expected {expected}, found {found}")

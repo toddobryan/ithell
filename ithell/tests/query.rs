@@ -29,6 +29,14 @@
 //! - BF 4. Generic over the connection, as `get` is.
 //! - BF 5. The future is `Send`, so an axum handler can hold it.
 //!
+//! And `Query::bind_table::<M>()` (BH, `QUERY_PLAN` box 14a):
+//!
+//! - BH 1. It binds `$<name>` to the name of `M`'s table, for
+//!   `type::table(…)`.
+//! - BH 2. The parameter is the table's name, not the model's.
+//! - BH 3. A model with no table is a refused bind, as BF 2's are.
+//! - BH 4. It needs only `M: Facet<'static>`.
+//!
 //! Every row is made with raw SurrealQL, so these tests need nothing but
 //! `get`, `get_many` and `query` (`create` is box 8's).
 
@@ -57,6 +65,13 @@ struct Course {
     department: Ref<Department>,
 }
 
+/// A model whose table has a name of its own, `classroom` (BH 2).
+#[derive(Facet, Clone, Debug, PartialEq)]
+struct Room {
+    id: Ref<Room>,
+    name: String,
+}
+
 /// A model with no table in [`STORAGE`].
 #[derive(Facet, Clone, Debug, PartialEq)]
 struct Untabled {
@@ -67,6 +82,7 @@ static STORAGE: LazyLock<Storage> = LazyLock::new(|| {
     StorageSpec::new()
         .with_table(TableSpec::<Department>::new().build())
         .with_table(TableSpec::<Course>::new().build())
+        .with_table(TableSpec::<Room>::new().with_name("classroom").build())
         .build()
 });
 
@@ -75,6 +91,7 @@ const ROWS: &str = "
     CREATE course:csp SET name = 'AP CSP', department = department:cs;
     CREATE course:csa SET name = 'AP CSA', department = department:cs;
     CREATE course:web SET name = 'Web Design', department = department:cs;
+    CREATE classroom:r101 SET name = 'Room 101';
 ";
 
 /// A row whose `name` is a number, which only a database without the
@@ -685,6 +702,145 @@ fn a_response_s_debug_leaves_out_rows_and_errors() {
         format!("{response:?}")
     });
     expect_that!(printed, eq("Response { statements: 2, .. }"));
+}
+
+// ----- `bind_table` (BH) -------------------------------------------------------
+
+/// The message BH 3 proposes for a model with no table.
+const NO_TABLE_TO_BIND: &str = "`Untabled` has no table to bind; add one with `with_table(…)`";
+
+/// BH 1: the name is bound, as a string, under the name itself.
+#[gtest]
+fn bind_table_binds_the_table_name_under_its_own_name() {
+    let got = on_big_stack(async || {
+        let db = new_db().await;
+        STORAGE
+            .query(&db, "RETURN $course")
+            .bind_table::<Course>()
+            .await?
+            .take::<String>(0)
+    });
+    expect_that!(got, ok(eq("course")));
+}
+
+/// BH 1: what it is for, a table read through `type::table(…)`.
+#[gtest]
+fn a_bound_table_is_read_through_type_table() {
+    let got = on_big_stack(async || {
+        let db = new_db().await;
+        STORAGE
+            .query(
+                &db,
+                "SELECT * FROM type::table($course) WHERE department = $department ORDER BY name",
+            )
+            .bind_table::<Course>()
+            .bind("department", &Ref::<Department>::new("cs"))
+            .await?
+            .take::<Vec<Course>>(0)
+    });
+    expect_that!(got, ok(elements_are![eq(&csa()), eq(&csp()), eq(&web())]));
+}
+
+/// BH 1: each table a query reads is bound beside the others, a subquery's
+/// too, as apcsp's schedule queries need.
+#[gtest]
+fn several_tables_are_bound_in_one_query() {
+    let got = on_big_stack(async || {
+        let db = new_db().await;
+        STORAGE
+            .query(
+                &db,
+                "SELECT VALUE name FROM type::table($course) \
+                 WHERE department IN \
+                     (SELECT VALUE id FROM type::table($department) \
+                      WHERE name = 'Computer Science') \
+                 ORDER BY name",
+            )
+            .bind_table::<Course>()
+            .bind_table::<Department>()
+            .await?
+            .take::<Vec<String>>(0)
+    });
+    expect_that!(
+        got,
+        ok(elements_are![eq("AP CSA"), eq("AP CSP"), eq("Web Design")])
+    );
+}
+
+/// BH 2: `Room`'s table is `classroom`, so that is both the parameter and
+/// the name bound to it.
+#[gtest]
+fn a_table_with_a_name_of_its_own_is_bound_under_that_name() {
+    let (name, rooms) = on_big_stack(async || {
+        let db = new_db().await;
+        let mut response = STORAGE
+            .query(
+                &db,
+                "RETURN $classroom; SELECT VALUE name FROM type::table($classroom)",
+            )
+            .bind_table::<Room>()
+            .await
+            .expect("it runs");
+        (response.take::<String>(0), response.take::<Vec<String>>(1))
+    });
+    expect_that!(name, ok(eq("classroom")));
+    expect_that!(rooms, ok(elements_are![eq("Room 101")]));
+}
+
+/// BH 3: given back by `.await`, and the query was never sent: its `CREATE`
+/// did not run. BH 4: `Untabled` has no table, yet this compiles, since
+/// `bind_table` needs only `Facet`.
+#[gtest]
+fn bind_table_of_a_type_with_no_table_is_a_write_error_and_nothing_is_sent() {
+    let (got, created) = on_big_stack(async || {
+        let db = new_db().await;
+        let got = STORAGE
+            .query(
+                &db,
+                "CREATE course:ai SET name = 'AI', department = department:cs; \
+                 RETURN $untabled",
+            )
+            .bind_table::<Untabled>()
+            .await
+            .map(|response| response.num_statements());
+        let created = STORAGE.get(&db, &Ref::<Course>::new("ai")).await;
+        (got, created)
+    });
+    expect_that!(got, err(is_write().and(displays_as(eq(NO_TABLE_TO_BIND)))));
+    expect_that!(created, ok(none()));
+}
+
+/// BH 3, with BF 2: one refusal is kept, the first, whether `bind` or
+/// `bind_table` made it.
+#[gtest]
+fn the_first_refusal_is_kept_across_bind_and_bind_table() {
+    let (table_first, bind_first) = on_big_stack(async || {
+        let db = new_db().await;
+        let table_first = STORAGE
+            .query(&db, "RETURN [$untabled, $id]")
+            .bind_table::<Untabled>()
+            .bind("id", &Ref::<Course>::default())
+            .await
+            .map(|response| response.num_statements());
+        let bind_first = STORAGE
+            .query(&db, "RETURN [$id, $untabled]")
+            .bind("id", &Ref::<Course>::default())
+            .bind_table::<Untabled>()
+            .await
+            .map(|response| response.num_statements());
+        (table_first, bind_first)
+    });
+    expect_that!(
+        table_first,
+        err(is_write().and(displays_as(eq(NO_TABLE_TO_BIND))))
+    );
+    expect_that!(
+        bind_first,
+        err(is_write().and(displays_as(eq(
+            "`Ref<Course>`: a `Ref<Course>` with no key; only a model's own id may have none, \
+             before it is saved"
+        ))))
+    );
 }
 
 // ----- `QueryError` ------------------------------------------------------------

@@ -176,6 +176,11 @@ move onto `create`, and the fixtures' resolver onto `create` and
   (2026-12-11: Todd's runtime written first, then Claude's 12 tests in
   `tests/query.rs`; all 31 there pass; `Query` and `Response`
   re-exported, and their `Debug` prints no values. `just ci` green, 359 tests.)
+- [x] **14a.** (Claude tests; runtime by Claude, at Todd's ask)
+  **`Query::bind_table::<M>()`** (BH, 2026-12-12): binds `$<table name>` to
+  the name, for `type::table($…)`. 6 tests in `tests/query.rs`
+  ("`bind_table` (BH)"), all 37 there pass; `just ci` green, 366 tests.
+  apcsp's `role.rs` and `schedule.rs` moved onto it.
 
 **Checkpoint:** `just ci` green; commit. apcsp's boxes 9 and 10 can
 finish: `update_question`, `update_assignment`, and every raw store on

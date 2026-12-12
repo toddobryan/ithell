@@ -1558,6 +1558,59 @@ impl Response<'_> {
    move` block: return the held error if any; `self.inner.await?`; wrap
    in `Response`.
 
+**BG. `HasTable::table_name() -> String`. DECIDED (Todd, 2026-12-12).**
+A provided method, `Self::table().name().to_string()`, so apcsp's queries
+bind table names instead of spelling them: `Query::bind` needs a sized
+`&T`, and `&str` is not one. Probed on SurrealDB 4.0.2 the same day:
+
+| Where the name goes | Bound? |
+|---|---|
+| `FROM type::table($t)`, also `FROM ONLY … LIMIT 1` and `UPDATE` | yes; `EXPLAIN` gives the same `IndexScan` as a spelled name |
+| bare `FROM $t` | **no, and silently:** the string is a value, so the result is `[]` |
+| a graph traversal, `<-type::table($e)<-` | no: a parse error |
+
+So apcsp binds every `FROM`/`UPDATE` table and leaves traversal names
+spelled (its option F1); `format!` was refused because the queries'
+SurrealQL `{ … }` destructuring would need `{{ }}`, and the queries could
+not stay `&'static str` consts.
+
+**BH. `Query::bind_table::<M>()`. DECIDED (Todd, 2026-12-12; Todd handed
+the runtime to Claude, which took 3's message as proposed, a new
+`What::NoTableToBind`, since `NoTable` would name the model twice).** BG's binds are long
+(`.bind("has_role", &HasRole::table_name())`, one per table per query), so:
+
+```rust
+impl<C: Connection> Query<'_, C> {
+    pub fn bind_table<M: Facet<'static>>(self) -> Self;
+}
+
+STORAGE
+    .query(self, "SELECT VALUE out FROM type::table($has_role) WHERE in = $user")
+    .bind_table::<HasRole>()
+    .bind("user", user_id)
+```
+
+1. **`$<name>` is bound to `<name>`, the name of `M`'s table,** as a
+   string, for `type::table(…)` (BG's table: never a bare `FROM $x`).
+2. **The parameter is the table's name, not the model's:** a table given
+   another one with `with_name("classroom")` is bound as `$classroom`.
+3. **A model with no table is a refused bind:** held, the first refusal
+   kept whether it came from `bind` or `bind_table` (BF 2), and given back
+   by `.await` as `QueryError::Write`, nothing sent. Its message,
+   proposed: "`` `Untabled` has no table to bind; add one with
+   `with_table(…)` ``", worded as the walk's own ("which has no table;
+   add one with `with_table(…)`").
+4. **Needs only `M: Facet<'static>`,** as `get` does (BB): the name comes
+   from the `Storage`'s own tables, so `Query` need not know the set `S`.
+   `M: HasTable<S>` was weighed and refused (Todd, 2026-12-12): every
+   call would need `bind_table::<HasRole, _>()`, since a method's
+   turbofish names all its type parameters or none (E0107, checked with
+   rustc); a `Storage` built by hand with `with_table` has no `HasTable`
+   impls at all; and the bound would still miss a model whose table is
+   not in the `Storage` the query runs on.
+5. **A parameter with another name** (apcsp's `current_courses_for` binds
+   `teaches` or `is_enrolled_in` as `$edge`) keeps BG's long form.
+
 ## The macros' names, revisited
 
 **BA. `storage!` names the set, and `tables!` and `relations!` declare

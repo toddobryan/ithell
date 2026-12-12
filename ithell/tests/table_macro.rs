@@ -283,6 +283,13 @@ fn a_helper_generic_over_a_sets_tables_gives_each_ones() {
 }
 
 #[gtest]
+fn a_model_gives_its_table_name_owned() {
+    expect_that!(Plain::table_name(), eq("plain"));
+    expect_that!(Keyed::table_name(), eq("keyed_elsewhere"));
+    expect_that!(Edge::table_name(), eq("edge"));
+}
+
+#[gtest]
 fn a_table_is_built_once() {
     expect_that!(std::ptr::eq(Plain::table(), Plain::table()), eq(true));
 }

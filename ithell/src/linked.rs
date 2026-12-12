@@ -37,6 +37,21 @@ pub trait Tables: 'static {
 pub trait HasTable<S: Tables>: Facet<'static> + Sized {
     /// The model's table, built the first time it is asked for.
     fn table() -> &'static Table<Self>;
+
+    /// The table's name, owned, to bind in a query (decision BG):
+    ///
+    /// ```text
+    /// STORAGE
+    ///     .query(&db, "SELECT * FROM type::table($teaches) WHERE in = $teacher")
+    ///     .bind("teaches", &Teaches::table_name())
+    /// ```
+    ///
+    /// Bind it through `type::table(…)`: a bare `FROM $teaches` reads the
+    /// string as a value, not a table, and finds nothing, without an error.
+    /// A graph traversal (`<-teaches<-`) cannot take a bound name at all.
+    fn table_name() -> String {
+        Self::table().name().to_string()
+    }
 }
 
 /// One table's entry in the registry: the set it belongs to, and its
