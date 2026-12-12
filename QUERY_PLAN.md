@@ -108,7 +108,7 @@ apcsp's box 12.
   and which stay `Database`; and what happens when a message does not
   match, since matching SurrealDB's text is the fragile part.
 
-- [ ] **7.** (Claude, after Todd decides 6) **The tests for `create`,
+- [x] **7.** (Claude, after Todd decides 6) **The tests for `create`,
   `relate` and `Refused`.** `create` (AX, H): a new model's keyless id is
   left out and the database makes the key; a key given is kept; the
   `computed` fields are not sent, and the model given back has the values
@@ -122,7 +122,16 @@ apcsp's box 12.
   To decide first: whether `create` and `relate` also need only `T:
   Facet<'static>`, as BB 1 decided for `get` (a type with no table is
   then the walk's `Write` error), or AN's `HasTable<S>`, which callers
-  would have to name.
+  would have to name. (Decided: `Facet` only, BE 2.)
+  DONE twice: first on nanoT1 (`7156147`, never pushed: **revert it
+  there** rather than merge), then recreated on msa2 2026-12-12 from the
+  decisions as `tests/write.rs`, 18 tests. `Referenced` and `Readonly`,
+  which `create` cannot cause, go through `query`'s `take` (BF 3). The
+  setup and every raw refusal were checked against HEAD in a scratch
+  worktree; the tests compile but for `create`, `relate`, `Refusal` and
+  `QueryError::Refused`. Found doing it: `TableSpec`'s builder names a
+  field as the TABLE does (`with_assert("label", …)` for Rust's
+  `nickname`), and Ithell already asserts every `String` non-empty.
 
 - [ ] **8.** (Todd) **Leaving the `computed` fields out.** `to_value`
   already leaves out a new model's keyless id (B), but it still writes
