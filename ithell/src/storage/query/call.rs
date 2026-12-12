@@ -1,0 +1,232 @@
+use std::borrow::Cow;
+use std::marker::PhantomData;
+
+use cet::Ref;
+use facet::Facet;
+use surrealdb_types::Value;
+
+use super::connection::sealed::Token;
+use super::{Connection, Query, QueryError};
+use crate::Storage;
+use crate::WriteError;
+use crate::storage::path::Path;
+use crate::storage::problem::{Problem, What};
+use crate::table::TableEntry;
+
+impl Storage {
+    /// Saves a new record of `T` in `T`'s table, and gives it back as the
+    /// database stored it.
+    ///
+    /// A new model's id has no key ([`Ref::default()`]), and the database
+    /// makes one; a key given is kept. The `cet_storage::computed` fields
+    /// are not sent, since the database sets them, and the model given back
+    /// has the values it set (`ITHELL_DECISIONS.md` H). `db` is as for
+    /// [`get`](Self::get), so several creates can share a transaction.
+    ///
+    /// # Errors
+    ///
+    /// - [`QueryError::Write`] if `T` has no table in this `Storage`, or
+    ///   holds a `Ref` with no key anywhere but its own id.
+    /// - `QueryError::Refused` if the database refuses what was sent: a
+    ///   taken id, a `UNIQUE` value someone else has, or an assertion it
+    ///   fails (`QUERY_PLAN.md` box 9).
+    /// - [`QueryError::Read`] if what the database stored cannot be read
+    ///   back into a `T`.
+    /// - [`QueryError::Database`] if SurrealDB could not run the query.
+    pub async fn create<T: Facet<'static>>(
+        &self,
+        db: &impl Connection,
+        model: &T,
+    ) -> Result<T, QueryError> {
+        let sql = "CREATE ONLY type::table($table) CONTENT $content";
+        let path = Path::new(T::SHAPE);
+        let entry: &TableEntry = self.table_entry::<T>()?;
+
+        let mut content = self.to_value(model)?;
+        Self::remove_computed_fields(&path, entry, &mut content)?;
+
+        let mut response = db
+            .query(Token(()), sql)
+            .bind(("table", entry.name.clone()))
+            .bind(("content", content))
+            .await?;
+        let value = response.take::<Value>(0)?;
+        Ok(self.from_value::<T>(value)?)
+    }
+
+    /// Saves a new edge of `T`, an edge table's model, and gives it back as
+    /// the database stored it.
+    ///
+    /// The edge goes from the record in `T`'s field stored as `in` to the
+    /// one in its field stored as `out` (apcsp renames its ends to those
+    /// names). Its id, and its `cet_storage::computed` fields, are as for
+    /// [`create`](Self::create), which an edge table refuses. `db` is as
+    /// for [`get`](Self::get).
+    ///
+    /// # Errors
+    ///
+    /// - [`QueryError::Write`] if `T` has no table in this `Storage`, or its
+    ///   table is not a relation, or `T` holds a `Ref` with no key anywhere
+    ///   but its own id.
+    /// - `QueryError::Refused` if the database refuses what was sent: for
+    ///   an `ENFORCED` edge, an end that is not a record that exists; or as
+    ///   for `create` (`QUERY_PLAN.md` box 9).
+    /// - [`QueryError::Read`] if what the database stored cannot be read
+    ///   back into a `T`.
+    /// - [`QueryError::Database`] if SurrealDB could not run the query.
+    pub async fn relate<T: Facet<'static>>(
+        &self,
+        db: &impl Connection,
+        model: &T,
+    ) -> Result<T, QueryError> {
+        let path = Path::new(T::SHAPE);
+        let entry: &TableEntry = self.table_entry::<T>()?;
+        if entry.relation.is_none() {
+            return Err(WriteError(Problem::new(&path, What::NotRelation)).into());
+        }
+
+        let sql = "INSERT RELATION INTO $table $content";
+
+        let mut content = self.to_value(model)?;
+        Self::remove_computed_fields(&path, entry, &mut content)?;
+
+        let mut response = db
+            .query(Token(()), sql)
+            .bind(("table", entry.name.clone()))
+            .bind(("content", content))
+            .await?;
+        // `INSERT` gives an array, even of one, and has no `ONLY`.
+        let value = response
+            .take::<Vec<Value>>(0)?
+            .into_iter()
+            .next()
+            .ok_or_else(|| {
+                WriteError(Problem::new(
+                    &path,
+                    What::Bug("`INSERT RELATION` of one edge gave back none".to_string()),
+                ))
+            })?;
+        Ok(self.from_value::<T>(value)?)
+    }
+
+    /// The record `id` refers to, read into a `T`, or `None` if there is
+    /// no such record.
+    ///
+    /// `db` is a [`Surreal`](surrealdb::Surreal), or a transaction begun on
+    /// one (see [`Connection`]).
+    ///
+    /// # Errors
+    ///
+    /// - [`QueryError::Write`] if `id` has no key, or `T` has no table in
+    ///   this `Storage`.
+    /// - [`QueryError::Read`] if the record cannot be read into a `T`; the
+    ///   message names the field.
+    /// - [`QueryError::Database`] if SurrealDB could not run the query.
+    pub async fn get<T: Facet<'static>>(
+        &self,
+        db: &impl Connection,
+        id: &Ref<T>,
+    ) -> Result<Option<T>, QueryError> {
+        let mut response = db
+            .query(Token(()), "SELECT * FROM ONLY $id")
+            .bind(("id", self.to_value(id)?))
+            .await?;
+        let value = response.take::<Value>(0)?;
+        match value {
+            Value::None => Ok(None),
+            _ => Ok(Some(self.from_value::<T>(value)?)),
+        }
+    }
+
+    /// The records `ids` refer to, each read into a `T`, in the order of
+    /// `ids`.
+    ///
+    /// As SurrealDB's own `SELECT * FROM $ids` does, an id with no record
+    /// is skipped, and an id given twice is read twice
+    /// (`ITHELL_DECISIONS.md` BB 3). No ids is an empty `Vec`, without
+    /// asking the database. `db` is as for [`get`](Self::get).
+    ///
+    /// # Errors
+    ///
+    /// - [`QueryError::Write`] if any id has no key, or `T` has no table
+    ///   in this `Storage`.
+    /// - [`QueryError::Read`] if any record cannot be read into a `T`; the
+    ///   message names the field.
+    /// - [`QueryError::Database`] if SurrealDB could not run the query.
+    pub async fn get_many<T: Facet<'static>>(
+        &self,
+        db: &impl Connection,
+        ids: &[Ref<T>],
+    ) -> Result<Vec<T>, QueryError> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let ids = ids
+            .iter()
+            .map(|id| self.to_value(id))
+            .collect::<Result<Vec<Value>, _>>()?;
+        let mut response = db
+            .query(Token(()), "SELECT * FROM $ids")
+            .bind(("ids", Value::Array(ids.into())))
+            .await?;
+        let values = response.take::<Vec<Value>>(0)?;
+        let models = values
+            .into_iter()
+            .map(|value| self.from_value::<T>(value))
+            .collect::<Result<Vec<T>, _>>()?;
+        Ok(models)
+    }
+
+    /// Any SurrealQL through Ithell: each bound value written by the walk,
+    /// each statement's result read by it.
+    pub fn query<'a, C: Connection>(
+        &'a self,
+        db: &'a C,
+        sql: impl Into<Cow<'a, str>>,
+    ) -> Query<'a, C> {
+        Query {
+            storage: self,
+            inner: db.query(Token(()), sql),
+            error: None,
+            _connection: PhantomData,
+        }
+    }
+
+    fn remove_computed_fields(
+        path: &Path,
+        table_entry: &TableEntry,
+        value: &mut Value,
+    ) -> Result<(), QueryError> {
+        let Value::Object(object) = value else {
+            return Err(WriteError(Problem::new(
+                path,
+                // Not the value itself: it may hold what must not be
+                // logged, a password hash say.
+                What::Bug(
+                    "a table's model was written as something other than an object".to_string(),
+                ),
+            ))
+            .into());
+        };
+
+        for field in &table_entry.fields {
+            if field.storage.computed {
+                object.remove(field.field.effective_name());
+            }
+        }
+        Ok(())
+    }
+
+    fn table_entry<T: Facet<'static>>(&self) -> Result<&TableEntry, QueryError> {
+        // One lookup gives both the table's name and its fields.
+        self.tables
+            .get(&T::SHAPE.id)
+            .ok_or_else(|| {
+                WriteError(Problem::new(
+                    &Path::new(T::SHAPE),
+                    What::NoTable { target: T::SHAPE },
+                ))
+            })
+            .map_err(Into::into)
+    }
+}
