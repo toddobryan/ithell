@@ -143,7 +143,15 @@ apcsp's box 12.
   out of its object afterwards, for `create`, `relate` and later
   `update`.)
 
-- [ ] **9.** (Todd) **`QueryError::Refused`,** from box 6's decision.
+- [x] **9.** (Todd) **`QueryError::Refused`,** from box 6's decision.
+  (DONE 2026-12-12: Todd wrote `Refusal` and `FieldName`; Claude, at
+  Todd's request, the `Display`s and the classifier, `query/refused.rs`.
+  A taken id and a missing end are structured; `UNIQUE`, `ASSERT`,
+  `READONLY` and `ON DELETE REJECT` are read from SurrealDB's sentence,
+  since 4.0.2 has no structured `UNIQUE` (box 6 corrected). Hooked into
+  `create`, `relate`, `Response::take` and `Query`'s `.await`, never by
+  `?`. `tests/write.rs` 19/19, `tests/refusal.rs` 4/4, `just ci` green
+  at 389. Decisions BI; the plan was `REFUSAL_PLAN.md`.)
 
 - [x] **10.** (Todd) **`Storage::create` and `Storage::relate`.**
   (DONE 2026-12-12, Todd coached by Claude: `CREATE ONLY

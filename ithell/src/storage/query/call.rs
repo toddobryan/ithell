@@ -6,6 +6,7 @@ use facet::Facet;
 use surrealdb_types::Value;
 
 use super::connection::sealed::Token;
+use super::refused::SentEdge;
 use super::{Connection, Query, QueryError};
 use crate::Storage;
 use crate::WriteError;
@@ -27,7 +28,7 @@ impl Storage {
     ///
     /// - [`QueryError::Write`] if `T` has no table in this `Storage`, or
     ///   holds a `Ref` with no key anywhere but its own id.
-    /// - `QueryError::Refused` if the database refuses what was sent: a
+    /// - [`QueryError::Refused`] if the database refuses what was sent: a
     ///   taken id, a `UNIQUE` value someone else has, or an assertion it
     ///   fails (`QUERY_PLAN.md` box 9).
     /// - [`QueryError::Read`] if what the database stored cannot be read
@@ -49,8 +50,11 @@ impl Storage {
             .query(Token(()), sql)
             .bind(("table", entry.name.clone()))
             .bind(("content", content))
-            .await?;
-        let value = response.take::<Value>(0)?;
+            .await
+            .map_err(|error| self.refused(error, None))?;
+        let value = response
+            .take::<Value>(0)
+            .map_err(|error| self.refused(error, None))?;
         Ok(self.from_value::<T>(value)?)
     }
 
@@ -68,7 +72,7 @@ impl Storage {
     /// - [`QueryError::Write`] if `T` has no table in this `Storage`, or its
     ///   table is not a relation, or `T` holds a `Ref` with no key anywhere
     ///   but its own id.
-    /// - `QueryError::Refused` if the database refuses what was sent: for
+    /// - [`QueryError::Refused`] if the database refuses what was sent: for
     ///   an `ENFORCED` edge, an end that is not a record that exists; or as
     ///   for `create` (`QUERY_PLAN.md` box 9).
     /// - [`QueryError::Read`] if what the database stored cannot be read
@@ -89,15 +93,19 @@ impl Storage {
 
         let mut content = self.to_value(model)?;
         Self::remove_computed_fields(&path, entry, &mut content)?;
+        // Kept to tell which end is missing, if one is (BD 4).
+        let edge = SentEdge::new(entry, &content);
 
         let mut response = db
             .query(Token(()), sql)
             .bind(("table", entry.name.clone()))
             .bind(("content", content))
-            .await?;
+            .await
+            .map_err(|error| self.refused(error, Some(&edge)))?;
         // `INSERT` gives an array, even of one, and has no `ONLY`.
         let value = response
-            .take::<Vec<Value>>(0)?
+            .take::<Vec<Value>>(0)
+            .map_err(|error| self.refused(error, Some(&edge)))?
             .into_iter()
             .next()
             .ok_or_else(|| {

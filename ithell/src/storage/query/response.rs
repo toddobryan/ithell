@@ -21,7 +21,11 @@ impl Debug for Response<'_> {
 
 impl Response<'_> {
     pub fn take<T: Facet<'static>>(&mut self, index: usize) -> Result<T, QueryError> {
-        Ok(self.storage.from_value(self.inner.take::<Value>(index)?)?)
+        let value = self
+            .inner
+            .take::<Value>(index)
+            .map_err(|error| self.storage.refused(error, None))?;
+        Ok(self.storage.from_value(value)?)
     }
 
     pub fn num_statements(&self) -> usize {

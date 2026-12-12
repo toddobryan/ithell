@@ -1619,6 +1619,37 @@ STORAGE
 5. **A parameter with another name** (apcsp's `current_courses_for` binds
    `teaches` or `is_enrolled_in` as `$edge`) keeps BG's long form.
 
+**BI. `QueryError::Refused`, as built. DECIDED (Todd, 2026-12-12; Todd
+wrote `Refusal` and `FieldName`, Claude the `Display`s and the
+classifier in `query/refused.rs`, at Todd's request), for QUERY_PLAN
+box 9.** `REFUSAL_PLAN.md` gathers BD, BE and box 6's corrected probe;
+these are what building it added.
+
+1. **`refusal: Box<Refusal>`.** Unboxed, `Refused` made `QueryError` at
+   least 240 bytes, and clippy's `result_large_err` fired on every call
+   returning it. Boxed, `QueryError` is about the size of the
+   `surrealdb::Error` that `Database` already holds; the box costs one
+   allocation, only when something is refused.
+2. **A missing end is named only by `relate`.** SurrealDB does not say
+   which end of an `ENFORCED` edge is missing, so `relate` keeps the ids
+   it sent (`SentEdge`) and compares. Through `query`, where Ithell does
+   not know what was sent, the same `NotFound` stays `Database`, as does
+   an id matching neither end.
+3. **The two `Unique` messages BE 1 did not pin** (`tests/refusal.rs`
+   pins them):
+   - three or more fields are joined with commas, then " and ":
+     ``…already has these values in fields `T.a`, `T.b` and `T.c` ``;
+   - an index Ithell did not make, whose fields it does not know, is
+     named instead: ``Another `Person` (`person:ada`) already has these
+     values in index `by_hand` ``.
+4. **The sentences holding the refused value are read from both ends,**
+   so the value, which may contain the sentence's own words, is never
+   kept and never misread (`tests/write.rs` pins a username holding
+   ``', with record `pet:rex`'``).
+5. **The index names are rebuilt, never split:** `schema.rs`'s
+   `index_name` and `stored_column` serve both `DEFINE INDEX` and
+   `Refused`, so the two cannot drift.
+
 ## The macros' names, revisited
 
 **BA. `storage!` names the set, and `tables!` and `relations!` declare

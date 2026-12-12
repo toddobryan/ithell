@@ -502,6 +502,30 @@ fn two_fields_unique_together_are_refused_naming_both() {
     );
 }
 
+/// The refused value sits inside SurrealDB's sentence, and may hold the
+/// sentence's own words: it is read around, from both ends, so the record
+/// named is the one that has the value, not one the value names.
+#[gtest]
+fn a_unique_value_holding_the_sentences_words_still_names_the_right_record() {
+    let got = on_big_stack(async || {
+        let db = new_db().await;
+        let tricky = "x', with record `pet:rex`";
+        STORAGE
+            .create(&db, &person("cy", tricky))
+            .await
+            .expect("cy is created");
+        STORAGE.create(&db, &person("dee", tricky)).await
+    });
+    expect_that!(
+        got,
+        err(
+            is_refused("Unique", |r| matches!(r, Refusal::Unique { .. })).and(displays_as(eq(
+                "Another `Person` (`person:cy`) already has this value in field `Person.username`"
+            )))
+        )
+    );
+}
+
 /// The username differs, so only the id clashes.
 #[gtest]
 fn a_taken_id_is_refused() {

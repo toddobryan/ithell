@@ -80,11 +80,12 @@ impl<'a, C: Connection> IntoFuture for Query<'a, C> {
             if let Some(error) = self.error {
                 return Err(error.into());
             }
-            let inner = self.inner.await?;
-            Ok(Response {
-                storage: self.storage,
-                inner,
-            })
+            let storage = self.storage;
+            let inner = self
+                .inner
+                .await
+                .map_err(|error| storage.refused(error, None))?;
+            Ok(Response { storage, inner })
         })
     }
 }

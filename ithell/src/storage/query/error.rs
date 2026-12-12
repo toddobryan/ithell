@@ -1,11 +1,14 @@
 use thiserror::Error;
 
+use crate::storage::query::Refusal;
 use crate::{ReadError, WriteError};
 
 /// Why a query through a [`Storage`](crate::Storage) failed.
 ///
-/// Its message is the inner error's, unchanged, and `?` turns any of the
-/// three inner errors into one (`ITHELL_DECISIONS.md` BB 4).
+/// `Database`'s, `Write`'s and `Read`'s message is the inner error's,
+/// unchanged, and `?` turns any of those three inner errors into one
+/// (`ITHELL_DECISIONS.md` BB 4). `Refused`'s message is Ithell's own
+/// (BD 5).
 #[derive(Debug, Error)]
 pub enum QueryError {
     /// SurrealDB could not run the query: for example, no namespace or
@@ -24,4 +27,17 @@ pub enum QueryError {
     /// field, as in `` `Course.name`: expected a string, found a number ``.
     #[error(transparent)]
     Read(#[from] ReadError),
+    /// The database refused what a user's input asked for: a value that
+    /// fails an assertion or is already taken, an id that exists, and so on
+    /// (see [`Refusal`]). Its message is Ithell's own, naming the model and
+    /// field, as in ``Another `User` (`user:ada`) already has this value in
+    /// field `User.username` ``; SurrealDB's error is kept as its
+    /// [`source()`](std::error::Error::source), so a chain prints both.
+    #[error("{refusal}")]
+    Refused {
+        /// What was refused, for a form to show.
+        refusal: Box<Refusal>,
+        /// SurrealDB's error, unchanged.
+        source: surrealdb::Error,
+    },
 }

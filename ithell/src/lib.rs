@@ -106,6 +106,7 @@ pub mod __private;
 pub use ithell_macros::{relations, storage, tables};
 pub use linked::{HasTable, Tables};
 pub use storage::{
-    Connection, Query, QueryError, ReadError, Response, Storage, StorageSpec, WriteError,
+    Connection, FieldName, Query, QueryError, ReadError, Refusal, Response, Storage, StorageSpec,
+    WriteError,
 };
 pub use table::{OnDelete, Table, TableSpec};

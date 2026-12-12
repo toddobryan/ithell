@@ -450,13 +450,32 @@ fn push_bounds(parts: &mut Vec<String>, measure: &str, min: Option<usize>, max: 
     }
 }
 
+/// An index's name, `uq_<table>_<columns>` for a unique one and
+/// `idx_<table>_<columns>` for any other, `columns` as the table stores
+/// them (decision AH). `QueryError::Refused` rebuilds these names to find a
+/// `UNIQUE` refusal's fields.
+pub(super) fn index_name(table: &TableEntry, columns: &[&str], unique: bool) -> String {
+    let prefix = if unique { "uq" } else { "idx" };
+    format!("{prefix}_{}_{}", table.name, columns.join("_"))
+}
+
+/// The column a `unique_together` stores for its field `name`, a Rust
+/// name: the field's own name in the table, or `name` itself if the model
+/// has no such field.
+pub(super) fn stored_column(table: &TableEntry, name: &'static str) -> &'static str {
+    table
+        .fields
+        .iter()
+        .find(|spec| spec.field.name == name)
+        .map_or(name, |spec| spec.field.effective_name())
+}
+
 /// The table's indexes, in the oracle's order: each `unique_together` as
 /// written, then each field's own, in the struct's order (decision AE).
 fn indexes(table: &TableEntry, table_name: &str) -> Vec<String> {
     let mut lines = Vec::new();
     let mut index = |columns: &[&str], unique: bool| {
-        let prefix = if unique { "uq" } else { "idx" };
-        let name = format!("{prefix}_{}_{}", table.name, columns.join("_"));
+        let name = index_name(table, columns, unique);
         let columns: Vec<String> = columns.iter().map(|column| escape(column)).collect();
         let unique = if unique { " UNIQUE" } else { "" };
         lines.push(format!(
@@ -468,13 +487,7 @@ fn indexes(table: &TableEntry, table_name: &str) -> Vec<String> {
     for together in StorageDescriptor::unique_together(table.model) {
         let columns: Vec<&str> = together
             .iter()
-            .map(|name| {
-                table
-                    .fields
-                    .iter()
-                    .find(|spec| spec.field.name == *name)
-                    .map_or(*name, |spec| spec.field.effective_name())
-            })
+            .map(|name| stored_column(table, name))
             .collect();
         index(&columns, true);
     }
