@@ -1,6 +1,6 @@
 # ITHELL_PLAN: building Ithell, and moving apcsp onto it
 
-**Status: 2026-12-09, boxes 1 to 8 done (box 8 committed `36d7efe`, awaiting Todd's review). Boxes 9 to 11 are to be built together, the queries as apcsp's move needs them (Todd, 2026-12-09); Ithell's query API decided as `ITHELL_DECISIONS.md` AX to AZ; apcsp's side decided in apcsp-dioxus's `ITHELL_MIGRATION_DECISIONS.md` (A to F), worked in its `ITHELL_MIGRATION_PLAN.md` on apcsp's branch `ithell`.** Every decision this plan builds on is
+**Status: 2026-12-13, boxes 1 to 12 done but for Todd's review of box 8: apcsp is on Ithell (merged to its `main`, `9928a59`) and `reference/` is deleted.** Before that, 2026-12-09: **boxes 1 to 8 done (box 8 committed `36d7efe`, awaiting Todd's review). Boxes 9 to 11 are to be built together, the queries as apcsp's move needs them (Todd, 2026-12-09); Ithell's query API decided as `ITHELL_DECISIONS.md` AX to AZ; apcsp's side decided in apcsp-dioxus's `ITHELL_MIGRATION_DECISIONS.md` (A to F), worked in its `ITHELL_MIGRATION_PLAN.md` on apcsp's branch `ithell`.** Every decision this plan builds on is
 in `ITHELL_DECISIONS.md`, by its letter (A to M) and its probe findings
 (box 2's 1 to 5, J's 5 and 6). This plan is the work: the boxes in order,
 each one small enough to finish and merge on its own.
@@ -190,14 +190,16 @@ the order.
   and `just ci` is red. **DONE 2026-12-12:** every call built and
   documented (`QUERY_PLAN.md` box 15), and pushed.
 
-- [ ] **10.** (Todd, then Claude for the check) **apcsp's first table,**
+- [x] **10.** (Todd, then Claude for the check) **apcsp's first table,**
   per decisions K and L: one leaf table with no references
   (`academic_year`), declared with `table!` in apcsp's `storage` crate
   while the model still derives `SurrealTable` too. apcsp's
   `gen-schema` output and its tests must not change in what they check.
   This proves the whole path once, before it is repeated.
+  2026-12-13: DONE with box 11, not before it: apcsp moved every model at
+  once on a branch (apcsp's `ITHELL_MIGRATION_DECISIONS.md` D, revising K).
 
-- [ ] **11.** **The rest of apcsp,** one model at a time (K). Each model
+- [x] **11.** **The rest of apcsp,** one model at a time (K). Each model
   drops `SurrealTable` and `SurrealValue`, gains `Facet` and cet's
   attributes, uses cet's `Ref<T>`, loses its `…ForCreate` struct (H), and
   has its declaration in `storage` (L). The trap is the order: a model
@@ -210,7 +212,13 @@ the order.
   apcsp's derive asks for them today, inside `#[surreal(…)]`, where
   surreal-table never read them, so its schema has none
   (`RELATION_PLAN.md`, "What changed while building" 7).
+  2026-12-13: DONE. apcsp's `ITHELL_MIGRATION_PLAN.md` boxes 1 to 13,
+  merged to its `main` (`9928a59`); `just test` and `just e2e` green.
 
-- [ ] **12.** (Claude) **Delete `reference/`** here, with apcsp's path
+- [x] **12.** (Claude) **Delete `reference/`** here, with apcsp's path
   dependency on it, the workspace members and comments that name it, and
   the CI note about its goldens.
+  2026-12-13: DONE. apcsp's move merged to its `main` (`9928a59`), with
+  `surreal-table` in none of its `Cargo.toml`s. The CI and toolchain
+  notes on goldens now name `ithell/tests/ui/`, which pin rustc the same
+  way.

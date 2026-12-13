@@ -1,19 +1,7 @@
 [workspace]
 resolver = "2"
-# `reference/` holds apcsp-dioxus's surreal-table and surreal-table-macros,
-# moved here on 2026-12-05 (from apcsp `db60c9b`) so the generation code they
-# already have is beside the code replacing it. apcsp depends on them by path
-# (`../ithell/reference/surreal-table`) and no longer has its own copy, so a
-# fix apcsp needs is made here. They are deleted once apcsp has moved onto
-# `ithell` (ITHELL_PLAN.md box 12).
-members = [
-    "ithell",
-    "ithell-macros",
-    "reference/surreal-table",
-    "reference/surreal-table-macros",
-]
+members = ["ithell", "ithell-macros"]
 
-# For the published crates. The reference crates keep their own fields.
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
@@ -26,9 +14,7 @@ authors = ["Todd O'Bryan <toddobryan@gmail.com>"]
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/toddobryan/ithell"
 
-# Applied to `ithell` via `lints.workspace = true`, NOT to the reference
-# crates, which were written without them and only get fixes apcsp needs.
-# `just ci` runs clippy with `-D warnings`. The same set as cet's and
+# Applied to both crates via `lints.workspace = true`. `just ci` runs clippy with `-D warnings`. The same set as cet's and
 # formoxus's.
 [workspace.lints.rust]
 # A group, so it needs a lower priority than the individual lints below it.
@@ -52,16 +38,11 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 
 [workspace.dependencies]
-# The versions apcsp-dioxus uses, so the reference crates build as they did
-# there and `ithell` is on the same SurrealDB. Inside apcsp's
-# build, apcsp's own versions and features are the ones used.
+# The versions apcsp-dioxus uses, so `ithell` is on the same SurrealDB.
+# Inside apcsp's build, apcsp's own versions and features are the ones used.
 chrono = { version = "0.4.5" }
 googletest = { version = "0.14.3" }
-serde = { version = "1", features = ["derive"] }
-# Without apcsp's `reqwest` feature, which ithell has no use for. That is why
-# reference/surreal-table/tests/ui/field_type_not_surreal_value.stderr differs
-# from apcsp's copy: rustc no longer offers hyper_util's `IntoValue` as a
-# second candidate.
+# Without apcsp's `reqwest` feature, which ithell has no use for.
 surrealdb-types = { version = "4.0.2" }
 # The SDK, for the queries (decision AY): none of the default network
 # protocols, which are the app's to choose. The tests add `kv-mem`.
@@ -72,11 +53,10 @@ thiserror = { version = "2.0.21" }
 tokio = { version = "1.52.3", features = ["macros", "rt"] }
 trybuild = { version = "1.0.116" }
 # `table!` registers each table, so a `Storage` can be built from every table
-# linked into the binary (ITHELL_DECISIONS AO). The version surreal-table
-# uses, so apcsp's build holds one `inventory` while both are in it.
+# linked into the binary (ITHELL_DECISIONS AO).
 inventory = { version = "0.3" }
 # `ithell-macros`, the proc macros (`table!`, `tables!`). syn 3, as
-# surreal-table-macros and formoxus-macros use.
+# formoxus-macros uses.
 syn = { version = "3", features = ["full"] }
 quote = { version = "1" }
 proc-macro2 = { version = "1" }
@@ -87,11 +67,10 @@ ithell-macros = { path = "ithell-macros", version = "0.1.0" }
 # `regex`, which nothing here needs.
 facet = { version = "0.46.5" }
 facet-reflect = { version = "0.46.5", default-features = false, features = ["std"] }
-# A table's default name, by the rule surreal-table-macros applies (its own
-# `heck = "0.5.0"`), so decision K's comparison holds: `HTMLPage` is
-# `html_page`.
+# A table's default name, by the rule surreal-table-macros applied (its own
+# `heck = "0.5.0"`), so the tables apcsp already has keep their names
+# (decision K): `HTMLPage` is `html_page`.
 heck = { version = "0.5.0" }
-surreal-table-macros = { path = "reference/surreal-table-macros" }
 # Its own repo (github.com/toddobryan/cet), checked out beside this one, as
 # formoxus and apcsp do. A path dependency until both are published, so a
 # change to `cet` is seen here at once; the version is what a publish would

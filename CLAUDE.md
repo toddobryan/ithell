@@ -25,12 +25,6 @@ ithell-macros/ — the proc macros `storage!` and `tables!` (box 7) and
                  (they were `tables!`, `table!` and `relation!`),
                  re-exported by `ithell`. Their goldens are in
                  `ithell/tests/ui/`, since they need `ithell` to expand.
-reference/     — surreal-table and surreal-table-macros, moved from apcsp
-                 `db60c9b` (2026-12-05) to read beside the replacement. apcsp
-                 depends on them here by path and has no copy of its own, so
-                 a fix apcsp needs is made here; nothing else changes in them.
-                 Deleted at the end (plan box 12). Workspace lints do not
-                 apply to them.
 ```
 
 ## Rules a change here must keep
@@ -54,7 +48,9 @@ reference/     — surreal-table and surreal-table-macros, moved from apcsp
   A to M. All DECIDED 2026-12-05.
 - `ITHELL_PLAN.md`: the work, as one list of boxes: cet's `Ref<T>` and
   representation macro, then Ithell itself, then apcsp's move onto it, then
-  deleting `reference/`. Boxes 1 to 6 done (2026-12-07).
+  deleting `reference/` (surreal-table, kept beside Ithell until apcsp had
+  moved). Boxes 1 to 6 done (2026-12-07); apcsp moved and `reference/`
+  deleted 2026-12-13 (box 12).
 - `STORAGE_DECISIONS.md` + `STORAGE_PLAN.md`: box 5 (`StorageSpec`,
   `Storage`) split into boxes of its own, 2026-12-07; all done.
 - Box 6 (the schema, ITHELL_DECISIONS AB to AI) is done (2026-12-07),

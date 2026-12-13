@@ -104,8 +104,8 @@
 //! README has an example of each call.
 //!
 //! At the repo root, `ITHELL_DECISIONS.md` has the design and
-//! `ITHELL_PLAN.md` the work. It replaces apcsp-dioxus's `surreal-table`,
-//! whose code is in `reference/` until apcsp has moved.
+//! `ITHELL_PLAN.md` the work. It replaced apcsp-dioxus's `surreal-table`
+//! (apcsp moved onto it on 2026-12-13).
 
 mod linked;
 mod storage;

@@ -7,6 +7,9 @@ metadata:
 
 **DONE 2026-12-06:** ithell's bump committed and pushed (39eca77).
 
+2026-12-13: `reference/` is deleted (ITHELL_PLAN box 12), so what this
+note says about `reference/surreal-table` is history.
+
 **Status 2026-12-05 (later):** STARTED, same day. ithell's root
 `Cargo.toml` asks for `surrealdb-types` 4.0.2 (UNCOMMITTED): required, since
 apcsp builds `reference/surreal-table` with ithell's version requirement.

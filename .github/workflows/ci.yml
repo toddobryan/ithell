@@ -16,7 +16,7 @@ env:
 
 # ── Why the toolchain is pinned ──────────────────────────────────────────
 #
-# reference/surreal-table/tests/ui/ holds trybuild goldens that pin rustc's
+# ithell/tests/ui/ holds trybuild goldens that pin rustc's
 # exact wording AND spans, so on floating `stable` this repo could go red with no change
 # from anyone. The gating jobs pin; the `latest` job floats without gating.
 # The pin is rust-toolchain.toml's, repeated here; keep the two equal.
@@ -79,7 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     # Early warning that a new Rust breaks us. If this fails and `test`
     # passes, the usual cause is regenerated goldens:
-    #   TRYBUILD=overwrite cargo test -p surreal-table --test compile_fail
+    #   TRYBUILD=overwrite cargo test -p ithell --test compile_fail
     # then READ the diff before committing it.
     continue-on-error: true
     steps:
