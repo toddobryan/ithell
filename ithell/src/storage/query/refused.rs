@@ -5,7 +5,10 @@
 //! In SDK 4.0.2 a taken id and an `ENFORCED` edge's missing end come back
 //! structured, with the id and no text to read. A `UNIQUE` index, an
 //! `ASSERT`, a `READONLY` field and `ON DELETE REJECT` come back `Internal`,
-//! and are read from SurrealDB's sentence. Anything else, and any sentence
+//! and are read from SurrealDB's sentence. Since 4.1.0 a `UNIQUE` index
+//! comes back structured too, with the index's name and the record that
+//! has the value. A 4.0 server still sends the sentence, even to a 4.1
+//! client, since the server builds the error, so both are read. Anything else, and any sentence
 //! that does not match, stays `QueryError::Database`: if an upgrade changes
 //! a sentence, the error is less helpful, never wrong, and a test in
 //! `tests/write.rs` fails.
@@ -83,6 +86,9 @@ impl Storage {
                     id: id.clone(),
                 })
             }
+            ErrorDetails::AlreadyExists(Some(AlreadyExistsError::Index {
+                name, record, ..
+            })) => self.unique_index(name, record),
             ErrorDetails::NotFound(Some(NotFoundError::Record { id })) => missing_end(edge?, id),
             ErrorDetails::Internal => {
                 let message = error.message();
@@ -96,12 +102,19 @@ impl Storage {
     }
 
     /// ``Database index `uq_pair_a_b` already contains ['1', '2'], with
-    /// record `pair:p1` ``. The value, between, is never kept.
+    /// record `pair:p1` ``, as a 4.0 server sends it. The value, between,
+    /// is never kept.
     fn unique(&self, message: &str) -> Option<Refusal> {
         let rest = message.strip_prefix("Database index `")?;
         let (index_name, rest) = rest.split_once("` already contains ")?;
         let (_value, existing_id) = rest.rsplit_once(", with record `")?;
-        let existing_id = existing_id.strip_suffix('`')?;
+        self.unique_index(index_name, existing_id.strip_suffix('`')?)
+    }
+
+    /// The index `index_name` already has the value, in the record
+    /// `existing_id`: from a 4.1 server's structured error or a 4.0
+    /// server's sentence.
+    fn unique_index(&self, index_name: &str, existing_id: &str) -> Option<Refusal> {
         let entry = self.record_entry(existing_id)?;
         Some(Refusal::Unique {
             model_name: entry.model.to_string(),

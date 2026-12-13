@@ -98,7 +98,7 @@ Read it with `error.details()` (an `&ErrorDetails`) and `error.message()`.
 |---|---|---|
 | RecordExists | `AlreadyExists(Some(AlreadyExistsError::Record { id }))` | ``Database record `person:ada` already exists`` |
 | MissingEnd | `NotFound(Some(NotFoundError::Record { id }))` | `The record 'section:nope' does not exist` (which end is not said) |
-| Unique | `Internal` | ``Database index `uq_pair_a_b` already contains ['1', '2'], with record `pair:p1` `` |
+| Unique | `Internal` from a 4.0 server; `AlreadyExists(Some(AlreadyExistsError::Index { name, value, record }))` from 4.1.0 (2026-12-13) | ``Database index `uq_pair_a_b` already contains ['1', '2'], with record `pair:p1` `` |
 | Assert | `Internal` | ``Found '' for field `name`, with record `person:y`, but field must conform to: $value != ''`` |
 | Readonly | `Internal` | ``Found changed value for field `joined`, with record `person:ada`, but field is readonly`` |
 | Referenced | `Internal` | ``Cannot delete `person:ada` as it is referenced by `pet:rex` with an ON DELETE REJECT clause`` |

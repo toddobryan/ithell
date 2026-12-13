@@ -150,7 +150,10 @@ apcsp's box 12.
   since 4.0.2 has no structured `UNIQUE` (box 6 corrected). Hooked into
   `create`, `relate`, `Response::take` and `Query`'s `.await`, never by
   `?`. `tests/write.rs` 19/19, `tests/refusal.rs` 4/4, `just ci` green
-  at 389. Decisions BI; the plan was `REFUSAL_PLAN.md`.)
+  at 389. Decisions BI; the plan was `REFUSAL_PLAN.md`.
+  2026-12-13: a 4.1.0 server sends `UNIQUE` structured,
+  `AlreadyExists(Index { name, value, record })`, and `refused.rs` reads
+  that too; a 4.0 server's sentence is still read.)
 
 - [x] **10.** (Todd) **`Storage::create` and `Storage::relate`.**
   (DONE 2026-12-12, Todd coached by Claude: `CREATE ONLY

@@ -1,3 +1,10 @@
 # Product names pedantic's `doc_markdown` would otherwise want in backticks.
 # `..` keeps clippy's own defaults (`GitHub`, `JavaScript`, …).
 doc-valid-idents = ["SurrealDB", "SurrealQL", ".."]
+
+# `QueryError` holds a `surrealdb::Error`, which passed clippy's default 128
+# bytes in SurrealDB 4.1.0, so `result_large_err` fired on every query call.
+# Moving a bigger error costs nothing next to the database round trip each
+# of those calls makes. Boxing it instead is an API change, weighed in
+# https://github.com/toddobryan/ithell/issues/2.
+large-error-threshold = 256

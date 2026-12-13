@@ -1417,8 +1417,8 @@ the `.await`**, so today `get`'s `?` would make each a `Database` error.
 | 4 | wrong type | `Validation(InvalidRequest)` | ``Couldn't coerce value for field `age` of `person:…`: Expected `none \| int` but found `'x'` `` |
 | 5 | wrong type, nested object | `Validation(InvalidRequest)` | the same shape, naming the top-level field (`data`) |
 | 6 | required field missing | `Validation(InvalidRequest)` | the same shape, ``found `NONE` `` |
-| 7 | `UNIQUE`, one column | `Internal` (CORRECTED 2026-12-12: not `AlreadyExists(Index …)`; SDK 4.0.2 has no `Index` variant) | ``Database index `uq_person_username` already contains 'ada', with record `person:ada` `` |
-| 8 | `UNIQUE`, two columns | `Internal` (CORRECTED, as row 7) | ``Database index `uq_pair_a_b` already contains ['1', '2'], with record `pair:p1` `` |
+| 7 | `UNIQUE`, one column | `Internal` (CORRECTED 2026-12-12: not `AlreadyExists(Index …)`; SDK 4.0.2 has no `Index` variant. From a 4.1.0 server, 2026-12-13: `AlreadyExists(Index { name, value, record })`, the message unchanged) | ``Database index `uq_person_username` already contains 'ada', with record `person:ada` `` |
+| 8 | `UNIQUE`, two columns | `Internal` (CORRECTED, as row 7; structured from 4.1.0, as row 7) | ``Database index `uq_pair_a_b` already contains ['1', '2'], with record `pair:p1` `` |
 | 9 | record id taken | `AlreadyExists(Record { id })` | ``Database record `person:ada` already exists`` |
 | 10 | `ENFORCED` edge, an end missing | `NotFound(Record { id })` | `The record 'person:nobody' does not exist` (which end is not said) |
 | 11 | `ON DELETE REJECT` | `Internal` | ``Cannot delete `person:ada` as it is referenced by `pet:rex` with an ON DELETE REJECT clause`` |
