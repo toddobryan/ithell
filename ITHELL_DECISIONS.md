@@ -1261,8 +1261,8 @@ DECIDED (Todd, 2026-12-09).**
 | `get_many(&db, &[Ref<T>]) -> Vec<T>` | `SELECT * FROM $ids` |
 | `create(&db, &T) -> T` | `CREATE ONLY $table CONTENT $value`, without the `computed` fields (H) or a keyless id |
 | `relate(&db, &E) -> E` | `INSERT RELATION INTO $table $value`, since `CREATE` is refused on an edge (box 8's probe 6) |
-| `update(&db, &T) -> T` | `UPDATE ONLY $id CONTENT $value`, without the `computed` fields |
-| `delete(&db, &Ref<T>)` | `DELETE $id` |
+| `update(&db, &T) -> T` | `UPDATE ONLY $id CONTENT $value`, without the `computed` fields; a missing record is `NotFound` (BL) |
+| `delete(&db, &Ref<T>) -> Option<T>` | `DELETE ONLY $id RETURN BEFORE` (BL) |
 | `query(&db, "…").bind("name", &value)` | the dev's own, each value bound through the walk, and each statement's result taken as any `T: Facet` |
 
 Each takes `T: HasTable<S>` where it needs a table (AN). apcsp's `Storage`
@@ -1760,6 +1760,72 @@ STORAGE.in_transaction(self, async |tx| {
    (`tests/write.rs` begins one directly), and joins too.
 6. **`work` is an async closure (`AsyncFnOnce`),** stable since Rust 1.85,
    which is what lets it borrow the transaction it is given.
+
+**BL. `Storage::update` and `Storage::delete`. DECIDED (Todd, 2026-12-12:
+1 and 3 as recommended; 2 changed from `bool` to the previous value), for
+QUERY_PLAN boxes 11 and 12.**
+
+What SurrealDB does, probed for box 11 on msa2 (SDK and server 4.0.2,
+in-memory). The schema had `created_at` as `READONLY VALUE time::now()`
+and `last_modified` as `VALUE time::now()`, as apcsp's are:
+
+| # | Sent | Result |
+|---|---|---|
+| 1 | `UPDATE ONLY $id CONTENT` without `created_at` | OK: `created_at` keeps its stored value, `last_modified` is recomputed |
+| 2 | the same, with `created_at`'s stored value | OK |
+| 3 | a changed `READONLY` field, computed or not | `Internal`: ``Found changed value for field `born`, with record `person:ada`, but field is readonly`` (box 9's `Refusal::Readonly`) |
+| 4 | a plain `READONLY` field left out | OK: it keeps its stored value |
+| 5 | `UPDATE ONLY` on a missing record | `NONE`; nothing is created |
+| 6 | `CONTENT` whose `id` has another key | `Internal`: ``Found person:zed for the `id` field, but a specific record has been specified`` |
+| 7 | an edge's `CONTENT` with the same `in`/`out`, or none | OK; its own fields change |
+| 8 | an edge's `CONTENT` with a different `out` | **OK, and the new `out` is silently ignored**: its own fields change, its ends do not |
+| 9 | `DELETE ONLY $id RETURN BEFORE` | the record as it was |
+| 10 | the same, on a missing record | `NONE`, not an error |
+| 11 | a delete that `ON DELETE REJECT` refuses | box 6's sentence (`Refusal::Referenced`); nothing is deleted |
+
+```rust
+impl Storage {
+    pub async fn update<M: HasTable<…>>(&self, db: &impl Connection, model: &M)
+        -> Result<M, QueryError>;
+    pub async fn delete<M: HasTable<…>>(&self, db: &impl Connection, id: &Ref<M>)
+        -> Result<Option<M>, QueryError>;
+}
+```
+
+1. **`update` sends `UPDATE ONLY $id CONTENT $value`, without the
+   `computed` fields (AX), and returns the stored record.** `$id` is the
+   model's own `id`, so row 6 cannot happen. A keyless id is refused by
+   the bind (`QueryError::Write`). The `computed` fields are left out, so
+   a `READONLY` one keeps its value (row 1). What comes back is the
+   stored record, with the fields the database recomputed, such as
+   `last_modified`. A changed `READONLY` field is `Refusal::Readonly`
+   (row 3), and a taken `UNIQUE` value is `Refusal::Unique`, both
+   through `self.refused(error, None)` as in `create`.
+2. **`update` on a missing record is an error: a new
+   `QueryError::NotFound { model_name: String, id: String }`** (Todd),
+   whose message is `` `Question` `question:abc` does not exist ``. For
+   `get`, "not there" is an answer, so it gives an `Option`. For
+   `update`, it means the work was not done, and an `Option` would put
+   an `ok_or_else` in every caller (apcsp's `update_question` and
+   `update_assignment` have one each today). It is not a `Refusal`:
+   `Refused` carries SurrealDB's error as its `source`, and row 5 has
+   none. The id is the caller's own, not a refused value, so the
+   message may print it.
+3. **`delete` sends `DELETE ONLY $id RETURN BEFORE` and returns the
+   record as it was: `Some(model)`, or `None` if it did not exist**
+   (Todd; row 10). This mirrors the SDK's `delete`. A missing record is
+   not an error, since what the caller asked for, that the record be
+   gone, is true. The cost, for the docs: the record is read into the
+   model after it is deleted, so a stored record that no longer reads
+   (a `Read` error) comes back as `Err` although the delete was done.
+   Inside `in_transaction`, that `Err` cancels the transaction, which
+   undoes the delete. A refused delete is `Refusal::Referenced` (row 11),
+   through `self.refused(error, None)`.
+4. **An edge's ends never move** (row 8). `update` works on an edge but
+   changes only its own fields; its docs say so, and that moving an
+   edge means `delete` and a new `relate`. Ithell does not check: that
+   would take a read first, or a `WHERE in = … AND out = …` whose `NONE`
+   cannot be told from a missing record. apcsp updates no edges.
 
 ## The macros' names, revisited
 

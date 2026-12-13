@@ -197,7 +197,11 @@ move onto `create`, and the fixtures' resolver onto `create` and
 
 ## Part 3: changing, deleting, and any SurrealQL (apcsp's box 9)
 
-- [ ] **11.** (Claude) **Probe and propose `update` and `delete`.**
+- [x] **11.** (Claude) **Probe and propose `update` and `delete`.**
+  (DONE 2026-12-12: probed on msa2, decided as BL. `update` returns the
+  stored record, and a missing one is the new `QueryError::NotFound`;
+  `delete` is `DELETE ONLY $id RETURN BEFORE`, giving `Option<M>`; a
+  `READONLY` field left out keeps its value; an edge's ends never move.)
   `update` is `UPDATE ONLY $id CONTENT $value` without the `computed`
   fields (AX); to probe: what `CONTENT` does to a `READONLY` field it
   leaves out (apcsp's `created_at` must survive an update), and what
@@ -209,7 +213,9 @@ move onto `create`, and the fixtures' resolver onto `create` and
   (apcsp's B); `delete` has no caller in apcsp's stores, only tests.
 
 - [ ] **12.** (Claude, then Todd) **`update` and `delete`:** tests, then
-  the runtime.
+  the runtime, as BL: `QueryError::NotFound { model_name, id }` (BL 2),
+  `update` (BL 1, 4) and `delete` (BL 3), each mapping a statement error
+  through `self.refused(error, None)`.
 
 - [x] **13.** (Claude) **Propose `query`,** (DONE 2026-12-11: BF, decided as proposed) any SurrealQL through Ithell
   (I, AX): `storage.query(&db, "…").bind("name", &value)`, each value
