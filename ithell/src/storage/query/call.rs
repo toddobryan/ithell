@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 
 use cet::Ref;
 use facet::Facet;
-use surrealdb_types::Value;
+use surrealdb_types::{ToSql, Value};
 
 use super::connection::sealed::Token;
 use super::refused::SentEdge;
@@ -57,6 +57,130 @@ impl Storage {
             .take::<Value>(0)
             .map_err(|error| self.refused(error, None))?;
         Ok(self.from_value::<T>(value)?)
+    }
+
+    /// Replaces the record `model`'s id names with `model`, and gives it
+    /// back as the database stored it.
+    ///
+    /// Every field is sent but the `cet_storage::computed` ones, which the
+    /// database sets: one that is also `readonly`, as a `created_at`, keeps
+    /// the value it was given when the record was made, and any other, as
+    /// a `last_modified`, is computed again (`ITHELL_DECISIONS.md` BL 1).
+    /// The model given back has the values it set. A `readonly` field that
+    /// is not `computed` is sent, so an unchanged value passes and a
+    /// changed one is refused. `db` is as for [`get`](Self::get).
+    ///
+    /// The usual way to change a record is to [`get`](Self::get) it, change
+    /// its fields, and `update` it:
+    ///
+    /// ```text
+    /// let mut question = STORAGE.get(&db, &id).await?.ok_or(...)?;
+    /// question.text = new_text;
+    /// let question = STORAGE.update(&db, &question).await?;
+    /// ```
+    ///
+    /// An edge's ends never move: on an edge, `update` changes only its own
+    /// fields, and SurrealDB keeps the ends it had, whatever `in` and `out`
+    /// hold, without an error (BL 4). To move an edge,
+    /// [`delete`](Self::delete) it and [`relate`](Self::relate) a new one.
+    ///
+    /// # Errors
+    ///
+    /// - [`QueryError::Write`] if `T` has no table in this `Storage`, if
+    ///   `model`'s id has no key (it was never saved), or if `model` holds a
+    ///   `Ref` with no key anywhere else.
+    /// - [`QueryError::NotFound`] if there is no record with `model`'s id;
+    ///   nothing is written, and none is made (BL 2).
+    /// - [`QueryError::Refused`] if the database refuses what was sent: a
+    ///   changed `readonly` field, a `UNIQUE` value another record has, or
+    ///   an assertion it fails.
+    /// - [`QueryError::Read`] if what the database stored cannot be read
+    ///   back into a `T`.
+    /// - [`QueryError::Database`] if SurrealDB could not run the query.
+    pub async fn update<T: Facet<'static>>(
+        &self,
+        db: &impl Connection,
+        model: &T,
+    ) -> Result<T, QueryError> {
+        let sql = "UPDATE ONLY $id CONTENT $content";
+        let path = Path::new(T::SHAPE);
+        let table_entry: &TableEntry = self.table_entry::<T>()?;
+
+        let mut content = self.to_value(model)?;
+        Self::remove_computed_fields(&path, table_entry, &mut content)?;
+
+        let id = match &content {
+            Value::Object(object) => object.get("id").cloned(),
+            _ => None,
+        }
+        .ok_or_else(|| {
+            WriteError(Problem::new(
+                &path,
+                What::NoKey {
+                    ty: <Ref<T>>::SHAPE,
+                },
+            ))
+        })?;
+
+        let mut response = db
+            .query(Token(()), sql)
+            .bind(("id", id.clone()))
+            .bind(("content", content))
+            .await
+            .map_err(|error| self.refused(error, None))?;
+        let value = response
+            .take::<Value>(0)
+            .map_err(|error| self.refused(error, None))?;
+        if matches!(value, Value::None) {
+            return Err(QueryError::NotFound {
+                model_name: table_entry.model.to_string(),
+                id: id.to_sql(),
+            });
+        }
+
+        Ok(self.from_value::<T>(value)?)
+    }
+
+    /// Deletes the record `id` refers to, and gives it back as it was, or
+    /// `None` if there was no such record.
+    ///
+    /// A missing record is not an error: what was asked, that the record
+    /// be gone, is true (`ITHELL_DECISIONS.md` BL 3). Deleting a record
+    /// deletes the edges to and from it, as SurrealDB always does. `db` is
+    /// as for [`get`](Self::get).
+    ///
+    /// The record is read into a `T` after it is deleted, so one that no
+    /// longer reads (its stored values do not fit `T`) is a
+    /// [`QueryError::Read`] although it is gone. Inside
+    /// [`in_transaction`](Self::in_transaction), that error cancels the
+    /// transaction, which undoes the delete.
+    ///
+    /// # Errors
+    ///
+    /// - [`QueryError::Write`] if `id` has no key, or `T` has no table in
+    ///   this `Storage`.
+    /// - [`QueryError::Refused`] if a reference whose deletion rule is
+    ///   [`OnDelete::Reject`](crate::OnDelete::Reject) still points at the
+    ///   record; nothing is deleted.
+    /// - [`QueryError::Read`] if the deleted record cannot be read into a
+    ///   `T`; the record is deleted all the same.
+    /// - [`QueryError::Database`] if SurrealDB could not run the query.
+    pub async fn delete<T: Facet<'static>>(
+        &self,
+        db: &impl Connection,
+        id: &Ref<T>,
+    ) -> Result<Option<T>, QueryError> {
+        let sql = "DELETE ONLY $id RETURN BEFORE";
+
+        let mut response = db
+            .query(Token(()), sql)
+            .bind(("id", self.to_value(id)?))
+            .await
+            .map_err(|error| self.refused(error, None))?;
+        let value = response
+            .take::<Option<Value>>(0)
+            .map_err(|error| self.refused(error, None))?;
+        Ok(value.map(|v| self.from_value::<T>(v)).transpose()?)
     }
 
     /// Runs `work` in a transaction, so its writes are kept or lost together

@@ -212,10 +212,15 @@ move onto `create`, and the fixtures' resolver onto `create` and
   `update_assignment` is read, change two fields, write back
   (apcsp's B); `delete` has no caller in apcsp's stores, only tests.
 
-- [ ] **12.** (Claude, then Todd) **`update` and `delete`:** tests, then
+- [x] **12.** (Claude, then Todd) **`update` and `delete`:** tests, then
   the runtime, as BL: `QueryError::NotFound { model_name, id }` (BL 2),
   `update` (BL 1, 4) and `delete` (BL 3), each mapping a statement error
-  through `self.refused(error, None)`.
+  through `self.refused(error, None)`. (DONE 2026-12-12: Claude's tests
+  first, 13 in `tests/update.rs` and 10 in `tests/delete.rs`; Todd's
+  runtime, `NotFound` and docs by Claude. `update` reads its `$id` back
+  out of the content the walk wrote, whose missing `"id"` means a keyless
+  id; `delete` reads with `.map(…).transpose()?`. `just ci` green, 421
+  tests.)
 
 - [x] **13.** (Claude) **Propose `query`,** (DONE 2026-12-11: BF, decided as proposed) any SurrealQL through Ithell
   (I, AX): `storage.query(&db, "…").bind("name", &value)`, each value

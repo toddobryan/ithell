@@ -7,8 +7,8 @@ use crate::{ReadError, WriteError};
 ///
 /// `Database`'s, `Write`'s and `Read`'s message is the inner error's,
 /// unchanged, and `?` turns any of those three inner errors into one
-/// (`ITHELL_DECISIONS.md` BB 4). `Refused`'s message is Ithell's own
-/// (BD 5).
+/// (`ITHELL_DECISIONS.md` BB 4). `Refused`'s and `NotFound`'s messages are
+/// Ithell's own (BD 5, BL 2).
 #[derive(Debug, Error)]
 pub enum QueryError {
     /// SurrealDB could not run the query: for example, no namespace or
@@ -39,5 +39,17 @@ pub enum QueryError {
         refusal: Box<Refusal>,
         /// SurrealDB's error, unchanged.
         source: surrealdb::Error,
+    },
+    /// The record a call was to change does not exist, as when
+    /// [`Storage::update`](crate::Storage::update) is given a model whose
+    /// record was deleted (`ITHELL_DECISIONS.md` BL 2). Its message names
+    /// the model and the id, as in `` `Question` `question:abc` does not
+    /// exist ``. Nothing was written.
+    #[error("`{model_name}` `{id}` does not exist")]
+    NotFound {
+        /// The Rust model's name, as `Question`.
+        model_name: String,
+        /// The record's id, as SurrealQL writes it: `question:abc`.
+        id: String,
     },
 }
