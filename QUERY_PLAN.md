@@ -162,12 +162,9 @@ apcsp's box 12.
   (`NotRelation`). Their 7 tests that need no `Refused` pass; the rest of
   `tests/write.rs` waits for box 9.)
 
-- [ ] **10a.** (Todd decides BJ, then build) **`model_row!`: a new model
-  without writing its id or computed fields.** Raised by Todd 2026-12-12
-  while moving apcsp's `create_sysadmin`, which must write `id:
-  Ref::default()` and two `DateTime::default()` placeholders. AFTER
-  apcsp's user stores are done (Todd); before `create_question` and
-  `create_assignment` move, where it pays off. See BJ (proposed).
+- [-] **10a.** **`model_row!`: a new model without writing its id or
+  computed fields.** MOVED to issue #1 (2026-12-12, Todd: things work
+  fine as they are), so nothing in this plan waits on it. See BJ.
 
 - [x] **10b.** (BK DECIDED 2026-12-12; Claude the tests; Todd the runtime,
   coached) **`Storage::in_transaction`:** begin, run an async closure,

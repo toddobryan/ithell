@@ -1652,7 +1652,8 @@ these are what building it added.
 
 **BJ. `model_row!`: a new model from only the fields a caller sends.
 PROPOSED (Todd raised it 2026-12-12; not decided), for QUERY_PLAN box
-10a.** Decision H creates the model itself, so a caller writes its id
+10a, which is now issue #1 (Todd, 2026-12-12: things work fine as they
+are).** Decision H creates the model itself, so a caller writes its id
 (`Ref::default()`) and a placeholder for each computed field (H trap 1),
 and Rust has neither named arguments nor anonymous structs. Todd's
 sketch:
