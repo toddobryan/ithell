@@ -1785,12 +1785,15 @@ and `last_modified` as `VALUE time::now()`, as apcsp's are:
 
 ```rust
 impl Storage {
-    pub async fn update<M: HasTable<…>>(&self, db: &impl Connection, model: &M)
+    pub async fn update<M: Facet<'static>>(&self, db: &impl Connection, model: &M)
         -> Result<M, QueryError>;
-    pub async fn delete<M: HasTable<…>>(&self, db: &impl Connection, id: &Ref<M>)
+    pub async fn delete<M: Facet<'static>>(&self, db: &impl Connection, id: &Ref<M>)
         -> Result<Option<M>, QueryError>;
 }
 ```
+
+The bound is `Facet<'static>`, as for every other call (BE 2): a type with
+no table is the walk's `Write` error.
 
 1. **`update` sends `UPDATE ONLY $id CONTENT $value`, without the
    `computed` fields (AX), and returns the stored record.** `$id` is the
