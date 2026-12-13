@@ -1,12 +1,11 @@
 # QUERY_PLAN: Ithell's queries
 
-**Status: 2026-12-10 (night). Part 1 done (boxes 1 to 5: `get`,
-`get_many`, `QueryError`, `Connection`). Box 6 done (refusals probed;
-`Refused` decided as BD and BE). Boxes 13 and 14 jumped ahead
-and are DONE (2026-12-11): `query` decided as BF, Todd's runtime, Claude's
-12 tests, `just ci` green. Box 7 (tests
-for `create`, `relate`, `Refused`) is Claude's next; apcsp's checkpoint
-stores are under way (`GeneralStore` done, `RoleStore` in progress).** This is `ITHELL_PLAN.md` box 9,
+**Status: 2026-12-12, DONE. Every box is checked but 10a, which moved
+to issue #1 (`model_row!`, BJ). Ithell has `get`, `get_many`, `create`,
+`relate`, `update`, `delete`, `query` (with `bind_table`) and
+`in_transaction`, with `QueryError::Refused` and `NotFound`; the README has
+an example of each call, compiled with the doctests. apcsp's stores are
+moving onto them on its branch `ithell`.** This is `ITHELL_PLAN.md` box 9,
 split into boxes of its own, as boxes 5, 7 and 8 were. Its decisions are
 `ITHELL_DECISIONS.md` I (how much query API), H (no `…ForCreate`; fields
 the database sets are not sent), AX to AZ (the calls, the SDK, the one
@@ -250,7 +249,18 @@ finish: `update_question`, `update_assignment`, and every raw store on
 
 ## Done
 
-- [ ] **15.** **Docs, and done.** The README gains a section on queries,
+- [x] **15.** **Docs, and done.** The README gains a section on queries,
   with a doctest for each call; `ITHELL_PLAN.md` box 9 checked; this
   plan's status updated; everything pushed (Todd: "I want to get this
-  done and then we can push").
+  done and then we can push"). (DONE 2026-12-12, by Claude at Todd's ask:
+  the README gained a status, sections on models and tables and on
+  queries (a table of the calls), an example using every call, and
+  sections on transactions and errors. The example is ONE doctest rather
+  than one per call, since README code blocks cannot hide their setup
+  lines on GitHub. It is `no_run`, since SurrealDB's embedded engine
+  overflows a doctest thread's stack in a debug build; it was run once, as
+  a test on a 64 MiB stack, and passed. `lib.rs` includes the README
+  under `cfg(doctest)`. The crate docs now describe the queries, and
+  `Query`, `Query::bind`, `Response`, `Response::take`,
+  `Response::num_statements` and `Storage::query` gained docs. `Query` is
+  now `#[must_use]`.)

@@ -11,6 +11,19 @@ use crate::WriteError;
 use crate::storage::path::Path;
 use crate::storage::problem::{Problem, What};
 
+/// A query being built by [`Storage::query`]: its values bound with
+/// [`bind`](Self::bind) and [`bind_table`](Self::bind_table), and sent by
+/// `.await`, which gives a [`Response`].
+///
+/// A value the walk refuses is not an error at once: the first refusal is
+/// kept, and `.await` gives it back as [`QueryError::Write`] without
+/// sending anything, so the binds chain without a `?` each. A statement
+/// the database refuses is [`QueryError::Refused`] here, or from
+/// [`Response::take`], whichever SurrealDB reports it in.
+///
+/// Its `Debug` shows only the kept refusal, never a bound value, which may
+/// hold what must not be logged.
+#[must_use = "a query does nothing until it is `.await`ed"]
 pub struct Query<'a, C: Connection> {
     pub(super) storage: &'a Storage,
     pub(super) inner: surrealdb::method::Query<'a, <C as Sealed>::Engine>, // from db.query(Token(()), sql)
@@ -27,6 +40,20 @@ impl<C: Connection> Debug for Query<'_, C> {
 }
 
 impl<C: Connection> Query<'_, C> {
+    /// Binds `$<name>` to `value`, written by the walk as
+    /// [`Storage::to_value`] writes it: a `Ref` as a record id, a model as
+    /// its object, a type with a conversion through it.
+    ///
+    /// ```text
+    /// STORAGE
+    ///     .query(&db, "UPDATE $id SET name = $name")
+    ///     .bind("id", &question_id)
+    ///     .bind("name", &new_name)
+    /// ```
+    ///
+    /// If the walk refuses `value` (a `Ref` with no key, say), the first
+    /// refusal is kept, and `.await` gives it back as [`QueryError::Write`]
+    /// without sending anything.
     pub fn bind<T: Facet<'static>>(mut self, name: &str, value: &T) -> Self {
         match self.storage.to_value(value) {
             Ok(v) => {

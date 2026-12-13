@@ -162,7 +162,7 @@ the order.
   need not be written `r#in`: `#[facet(rename = "in")] teacher` works
   too, and is what apcsp's edges do today.
 
-- [ ] **9.** **Queries,** per decisions H and I. Built with boxes 10 and
+- [x] **9.** **Queries,** per decisions H and I. Built with boxes 10 and
   11, each call when a store needs it (Todd, 2026-12-09). Its API is
   decided as `ITHELL_DECISIONS.md` AX to AZ; which calls apcsp needs, and
   which stay raw SurrealQL, is apcsp-dioxus's
@@ -187,7 +187,8 @@ the order.
   `Connection` decided in detail as BB; `surrealdb` is a plain dependency
   (AY, no feature after all); `tests/query.rs` written by Claude (17
   tests), waiting for Todd's runtime: until then it does not compile,
-  and `just ci` is red.
+  and `just ci` is red. **DONE 2026-12-12:** every call built and
+  documented (`QUERY_PLAN.md` box 15), and pushed.
 
 - [ ] **10.** (Todd, then Claude for the check) **apcsp's first table,**
   per decisions K and L: one leaf table with no references

@@ -91,9 +91,21 @@
 //! `relations!` expand to, can be called directly, at the cost of finding at
 //! startup the mistakes the macros find at compile time.
 //!
-//! Queries come next. At the repo root, `ITHELL_DECISIONS.md` has the
-//! design and `ITHELL_PLAN.md` the work. It replaces apcsp-dioxus's
-//! `surreal-table`, whose code is in `reference/` until then.
+//! The queries are methods on the [`Storage`], each taking the connection
+//! first: a `Surreal<C>` or a transaction (see [`Connection`]).
+//! [`get`](Storage::get), [`get_many`](Storage::get_many),
+//! [`create`](Storage::create), [`relate`](Storage::relate),
+//! [`update`](Storage::update) and [`delete`](Storage::delete) read and
+//! write models by id; [`query`](Storage::query) runs any SurrealQL, its
+//! values bound through the walk and its results read back through it; and
+//! [`in_transaction`](Storage::in_transaction) keeps several writes or none.
+//! What a user's input can cause, such as a taken `unique` value, is
+//! [`QueryError::Refused`], with a [`Refusal`] for a form to show. The
+//! README has an example of each call.
+//!
+//! At the repo root, `ITHELL_DECISIONS.md` has the design and
+//! `ITHELL_PLAN.md` the work. It replaces apcsp-dioxus's `surreal-table`,
+//! whose code is in `reference/` until apcsp has moved.
 
 mod linked;
 mod storage;
@@ -110,3 +122,9 @@ pub use storage::{
     Transaction, WriteError,
 };
 pub use table::{OnDelete, Table, TableSpec};
+
+// The README's examples, compiled with the doctests so they cannot drift
+// from the API.
+#[cfg(doctest)]
+#[doc = include_str!("../../README.md")]
+struct ReadmeDoctests;

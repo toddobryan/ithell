@@ -362,7 +362,26 @@ impl Storage {
     }
 
     /// Any SurrealQL through Ithell: each bound value written by the walk,
-    /// each statement's result read by it.
+    /// each statement's result read by it (`ITHELL_DECISIONS.md` BF).
+    ///
+    /// For what the other calls do not cover: a `WHERE`, a graph walk, a
+    /// `SET` of one field. Values are bound with [`Query::bind`], a table's
+    /// name with [`Query::bind_table`], and `.await` sends the query; each
+    /// statement's result is then read with [`Response::take`](super::Response::take):
+    ///
+    /// ```text
+    /// let user: Option<User> = STORAGE
+    ///     .query(&db, "SELECT * FROM ONLY type::table($user) WHERE username = $username LIMIT 1")
+    ///     .bind_table::<User>()
+    ///     .bind("username", &username)
+    ///     .await?
+    ///     .take(0)?;
+    /// ```
+    ///
+    /// Write the values as `$names` and bind them, never into the text, so
+    /// that the walk writes them as the model's other calls do, and a
+    /// user's input can never change the query. `db` is as for
+    /// [`get`](Self::get).
     pub fn query<'a, C: Connection>(
         &'a self,
         db: &'a C,
